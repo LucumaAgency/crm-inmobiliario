@@ -8,6 +8,7 @@ export type JobType =
   | 'wa.send'
   | 'wa.media.fetch'
   | 'voz.procesar'
+  | 'wa.bot.responder'
   | 'conversion.push'
   | 'retention.purge';
 

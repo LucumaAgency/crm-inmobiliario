@@ -155,6 +155,14 @@ export function notasVozDisponibles(orgSlug: string | null | undefined): boolean
 }
 
 /**
+ * Asistente automático de WhatsApp: piloto solo en el CRM de Lucuma. En las demás
+ * organizaciones no se muestra ni se puede prender.
+ */
+export function asistenteWaDisponible(orgSlug: string | null | undefined): boolean {
+  return orgSlug === ORG_LUCUMA;
+}
+
+/**
  * Organizaciones que migraron desde Sperant: solo en ellas tiene sentido filtrar por
  * «Importados de Sperant» / «Creados en el CRM».
  */

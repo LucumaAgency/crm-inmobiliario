@@ -22,6 +22,7 @@ interface Mensaje {
   error: string | null;
   createdAt: string;
   sentAt: string | null;
+  porBot?: boolean;
 }
 
 interface Respuesta {
@@ -31,8 +32,12 @@ interface Respuesta {
     windowExpiresAt: string | null;
     waNumber: { displayNumber: string; active: boolean };
     messages: Mensaje[];
+    botPausado?: boolean;
+    botMotivo?: string | null;
   } | null;
   ventanaAbierta: boolean;
+  /** El asistente automático está prendido en la organización. */
+  asistente?: boolean;
 }
 
 interface Plantilla {
@@ -119,6 +124,14 @@ export default function ChatWhatsApp({ leadId }: { leadId: string }) {
     },
   });
 
+  const asistente = useMutation({
+    mutationFn: (activo: boolean) => api.post(`/leads/${leadId}/whatsapp/asistente`, { activo }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['wa', leadId] });
+      qc.invalidateQueries({ queryKey: ['lead', leadId] });
+    },
+  });
+
   const mensajes = chat.data?.conversacion?.messages ?? [];
   useEffect(() => {
     finRef.current?.scrollIntoView({ block: 'nearest' });
@@ -159,6 +172,29 @@ export default function ChatWhatsApp({ leadId }: { leadId: string }) {
         {!conversacion.waNumber.active && ' · número pausado'}
       </p>
 
+      {chat.data.asistente && (
+        <div className="fila" style={{ marginTop: 8, gap: 8, flexWrap: 'wrap' }}>
+          <span className={conversacion.botPausado ? 'chip chip-gris' : 'chip chip-verde'}>
+            {conversacion.botPausado ? 'Asistente pausado' : 'Asistente contestando'}
+          </span>
+          {conversacion.botPausado && conversacion.botMotivo && (
+            <span className="meta">{conversacion.botMotivo}</span>
+          )}
+          <button
+            type="button"
+            className="btn btn-sec"
+            disabled={asistente.isPending}
+            onClick={() => asistente.mutate(!!conversacion.botPausado)}
+            title={conversacion.botPausado
+              ? 'El asistente vuelve a contestar los próximos mensajes del cliente.'
+              : 'El asistente deja de contestar en esta conversación. Escribir a mano también lo pausa.'}
+          >
+            {conversacion.botPausado ? 'Reactivar asistente' : 'Pausar asistente'}
+          </button>
+        </div>
+      )}
+      {asistente.isError && <p className="error">{(asistente.error as Error).message}</p>}
+
       <div className="chat">
         {mensajes.map((m) => (
           <div key={m.id} className={m.direction === 'entrante' ? 'burbuja entra' : 'burbuja sale'}>
@@ -167,6 +203,7 @@ export default function ChatWhatsApp({ leadId }: { leadId: string }) {
               {new Date(m.sentAt ?? m.createdAt).toLocaleString('es-PE', {
                 day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
               })}
+              {m.porBot && ' · asistente'}
               {m.direction === 'saliente' && ` · ${ACUSE[m.status]}`}
             </div>
             {m.error && <div className="error">{m.error}</div>}

@@ -294,6 +294,12 @@ async function recibirUno(
     await enqueue('email.send', { kind: 'wa_inbound', conversationId: conversacion.id, messageId: mensaje.id });
   }
 
+  // Asistente automático: el job decide si corresponde (org, ajuste, pausa, ventana).
+  const guardadoBot = await prisma.waMessage.findUnique({ where: { waMessageId: mensaje.id }, select: { id: true } });
+  if (guardadoBot && !conversacion.botPausado) {
+    await enqueue('wa.bot.responder', { conversationId: conversacion.id, messageId: guardadoBot.id });
+  }
+
   // Imagen, audio, sticker, video o documento: se descarga aparte para que el webhook
   // responda rápido (Meta reintenta si tarda) y el archivo quede en el CRM.
   if (media && typeof media.id === 'string' && media.id) {
