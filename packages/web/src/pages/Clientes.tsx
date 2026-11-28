@@ -750,9 +750,16 @@ function FilaCobro({ cobro: c, hoy, pagando, setPagando }: { cobro: Cobro; hoy: 
                 <input id={`${c.id}-c`} placeholder={igv ? 'F001-123' : 'INV-0001'} value={pago.comprobante} onChange={(e) => setPago({ ...pago, comprobante: e.target.value })} />
               </div>
               {variable && (
-                <div style={{ width: 130 }}>
-                  <label htmlFor={`${c.id}-a`}>Monto final{igv ? ` (${Number(c.base) === Number(c.total) ? 'sin IGV' : '+ IGV'})` : ''}</label>
+                <div style={{ width: 160 }}>
+                  {/* El monto que se escribe es la base: con IGV, el sistema le suma el 18 %. Se dice
+                      en la etiqueta y se muestra el total al lado para no cargar el IGV dos veces. */}
+                  <label htmlFor={`${c.id}-a`}>{igv && Number(c.base) !== Number(c.total) ? 'Monto sin IGV' : 'Monto final'}</label>
                   <input id={`${c.id}-a`} inputMode="decimal" placeholder={String(Number(c.base))} value={monto} onChange={(e) => setMonto(e.target.value)} />
+                  {igv && Number(c.base) !== Number(c.total) && (
+                    <span className="meta" style={{ display: 'block' }}>
+                      Total con IGV: {dinero((Number(monto.replace(',', '.')) || Number(c.base)) * 1.18, c.currency)}
+                    </span>
+                  )}
                 </div>
               )}
               <button
