@@ -1242,6 +1242,10 @@ export default async function adminRoutes(app) {
             return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? 'Datos inválidos' });
         }
         const organizationId = req.user.organizationId;
+        // La imagen subida tiene que ser de esta empresa (la ruta empieza con su id).
+        if (parsed.data.some((r) => r.imagen && !r.imagen.startsWith(`${organizationId}/`))) {
+            return reply.code(400).send({ error: 'Imagen no válida' });
+        }
         const idsNumeros = parsed.data.map((r) => r.waNumberId).filter((x) => Boolean(x));
         if (idsNumeros.length) {
             const propios = await prisma.waNumber.count({ where: { id: { in: idsNumeros }, organizationId } });
@@ -1255,12 +1259,40 @@ export default async function adminRoutes(app) {
         });
         return { reglas: ajustes.waAuto };
     });
+    /**
+     * Imagen de cabecera subida al CRM. Queda en uploads/ y se sirve pública en /media, que es
+     * de donde Meta la descarga en cada envío. Meta acepta JPG o PNG de hasta 5 MB.
+     */
+    app.post('/whatsapp/auto/imagen', { preHandler: canales }, async (req, reply) => {
+        const archivo = await req.file();
+        if (!archivo)
+            return reply.code(400).send({ error: 'No llegó ningún archivo.' });
+        if (!['image/png', 'image/jpeg'].includes(archivo.mimetype)) {
+            return reply.code(400).send({ error: 'WhatsApp solo acepta imágenes JPG o PNG.' });
+        }
+        let contenido;
+        try {
+            contenido = await archivo.toBuffer();
+        }
+        catch {
+            return reply.code(413).send({ error: 'El archivo es demasiado grande.' });
+        }
+        if (contenido.length > 5 * 1024 * 1024)
+            return reply.code(400).send({ error: 'WhatsApp acepta imágenes de hasta 5 MB.' });
+        const res = await guardar(req.user.organizationId, contenido, archivo.mimetype);
+        if ('error' in res)
+            return reply.code(400).send({ error: res.error });
+        return { ruta: res.ruta, url: urlPublica(res.ruta) };
+    });
     /** Manda la regla a un teléfono de prueba con datos de ejemplo. */
     app.post('/whatsapp/auto/prueba', { preHandler: canales }, async (req, reply) => {
         const body = req.body;
         const regla = reglaWaAuto.safeParse(body?.regla);
         if (!regla.success)
             return reply.code(400).send({ error: regla.error.issues[0]?.message ?? 'Regla inválida' });
+        if (regla.data.imagen && !regla.data.imagen.startsWith(`${req.user.organizationId}/`)) {
+            return reply.code(400).send({ error: 'Imagen no válida' });
+        }
         const telefono = normalizePhonePE(String(body?.telefono ?? ''));
         if (!telefono)
             return reply.code(400).send({ error: 'Teléfono inválido' });

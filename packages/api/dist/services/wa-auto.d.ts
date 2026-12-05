@@ -19,6 +19,11 @@
  * queda «fallido» con el motivo en el chat de la ficha, como cualquier otro.
  */
 import type { ReglaWaAuto } from '@lucuma-crm/shared';
+/**
+ * URL que Meta descarga para la cabecera. La subida al CRM se arma con APP_URL al enviar (no
+ * se guarda la URL completa: si cambia el dominio, las reglas siguen sirviendo).
+ */
+export declare function imagenDe(regla: ReglaWaAuto): string | null;
 /** La regla más específica que aplica: formulario exacto > página > todas. */
 export declare function elegirRegla(reglas: ReglaWaAuto[], pageId: string, formId: string | null): ReglaWaAuto | null;
 /**

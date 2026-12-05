@@ -27,7 +27,12 @@ export declare const reglaWaAuto: z.ZodObject<{
     idioma: z.ZodString;
     /** Una por cada {{n}} del cuerpo, en orden. */
     variables: z.ZodArray<z.ZodString, "many">;
-    /** Obligatoria si la plantilla tiene cabecera de imagen. */
+    /**
+     * Imagen de la cabecera (obligatoria si la plantilla la tiene). O una subida al CRM
+     * (`imagen`: ruta relativa en uploads/, servida pública en /media) o una URL externa.
+     * Si están las dos, gana la subida.
+     */
+    imagen: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     imagenUrl: z.ZodNullable<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     activo: boolean;
@@ -38,6 +43,7 @@ export declare const reglaWaAuto: z.ZodObject<{
     plantilla: string;
     idioma: string;
     variables: string[];
+    imagen: string | null;
     imagenUrl: string | null;
 }, {
     activo: boolean;
@@ -49,8 +55,11 @@ export declare const reglaWaAuto: z.ZodObject<{
     idioma: string;
     variables: string[];
     imagenUrl: string | null;
+    imagen?: string | null | undefined;
 }>;
 export type ReglaWaAuto = z.infer<typeof reglaWaAuto>;
+/** Lo que se guarda/envía antes de pasar por el default de `imagen`. */
+export type ReglaWaAutoEntrada = z.input<typeof reglaWaAuto>;
 export declare const reglasWaAuto: z.ZodArray<z.ZodObject<{
     id: z.ZodString;
     activo: z.ZodBoolean;
@@ -64,7 +73,12 @@ export declare const reglasWaAuto: z.ZodArray<z.ZodObject<{
     idioma: z.ZodString;
     /** Una por cada {{n}} del cuerpo, en orden. */
     variables: z.ZodArray<z.ZodString, "many">;
-    /** Obligatoria si la plantilla tiene cabecera de imagen. */
+    /**
+     * Imagen de la cabecera (obligatoria si la plantilla la tiene). O una subida al CRM
+     * (`imagen`: ruta relativa en uploads/, servida pública en /media) o una URL externa.
+     * Si están las dos, gana la subida.
+     */
+    imagen: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     imagenUrl: z.ZodNullable<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     activo: boolean;
@@ -75,6 +89,7 @@ export declare const reglasWaAuto: z.ZodArray<z.ZodObject<{
     plantilla: string;
     idioma: string;
     variables: string[];
+    imagen: string | null;
     imagenUrl: string | null;
 }, {
     activo: boolean;
@@ -86,4 +101,5 @@ export declare const reglasWaAuto: z.ZodArray<z.ZodObject<{
     idioma: string;
     variables: string[];
     imagenUrl: string | null;
+    imagen?: string | null | undefined;
 }>, "many">;
