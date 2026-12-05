@@ -1,4 +1,4 @@
-import type { Sede } from '@lucuma-crm/shared';
+import type { ReglaWaAuto, Sede } from '@lucuma-crm/shared';
 export interface AjustesOrg {
     /**
      * Transcribir las notas de voz con OpenAI y proponer la actividad con Claude.
@@ -44,6 +44,11 @@ export interface AjustesOrg {
      * clínica» se elige una; sus datos se pueden mandar por WhatsApp desde la ficha.
      */
     sedes: Sede[];
+    /**
+     * Plantilla de WhatsApp que se manda sola a cada lead nuevo de un formulario instantáneo
+     * de Meta (Ajustes → WhatsApp → Mensaje automático). Ver services/wa-auto.ts.
+     */
+    waAuto: ReglaWaAuto[];
 }
 export declare const PROFORMA_NOTA_DEFECTO = "La presente proforma tiene una validez de tres (03) d\u00EDas calendario desde la fecha de su emisi\u00F3n, no pudiendo el cliente efectuar reclamo alguno fuera del tiempo previamente estipulado, estando los precios de venta sujetos a variaci\u00F3n sin previo aviso.";
 export declare const MOTIVOS_PERDIDA_DEFECTO: string[];

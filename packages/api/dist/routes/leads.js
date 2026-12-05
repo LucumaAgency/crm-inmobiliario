@@ -12,7 +12,7 @@ import { proformaEmail, sendMail } from '../lib/mail.js';
 import { enviarAdjunto, enviarDocumento } from '../services/whatsapp.js';
 import fs from 'node:fs';
 import { z } from 'zod';
-import { enviarPlantilla, enviarTexto, interpretar, ventanaAbierta, } from '../services/whatsapp.js';
+import { conversacionDe, enviarPlantilla, enviarTexto, interpretar, ventanaAbierta, } from '../services/whatsapp.js';
 /** Tipos que son contacto real con el cliente. Una nota interna no cumple un seguimiento. */
 const CONTACTO = new Set(['llamada', 'whatsapp', 'email', 'visita']);
 /** Fin del día de hoy en Lima (UTC-5, sin horario de verano). */
@@ -672,15 +672,33 @@ export default async function leadRoutes(app) {
             return reply.code(400).send({ error: 'Datos inválidos' });
         const lead = await prisma.lead.findFirst({
             where: { id: req.params.id, ...scopeForUser(user) },
-            select: { id: true, contactId: true, firstContactAt: true },
+            select: { id: true, contactId: true, firstContactAt: true, ownerId: true, contact: { select: { phone: true, fname: true, lname: true } } },
         });
         if (!lead)
             return reply.code(404).send({ error: 'Lead no encontrado' });
-        const conversacion = await prisma.waConversation.findFirst({
+        let conversacion = await prisma.waConversation.findFirst({
             where: { organizationId: user.organizationId, contactId: lead.contactId },
             orderBy: { updatedAt: 'desc' },
             select: { id: true },
         });
+        /**
+         * Lead que nunca escribió (formulario web o de Meta) pero dejó su teléfono: con una
+         * plantilla sí se le puede escribir primero. Sale del número del asesor del lead o, si
+         * no tiene, del primero de la empresa. Antes respondía 409 y el asesor no tenía forma
+         * de abrir la conversación desde el CRM.
+         */
+        if (!conversacion && 'templateName' in parsed.data && lead.contact.phone) {
+            const numero = (lead.ownerId
+                ? await prisma.waNumber.findFirst({ where: { organizationId: user.organizationId, ownerUserId: lead.ownerId, active: true } })
+                : null) ??
+                (await prisma.waNumber.findFirst({ where: { organizationId: user.organizationId, active: true }, orderBy: { createdAt: 'asc' } }));
+            if (numero) {
+                const conv = await conversacionDe(numero, lead.contact.phone.replace(/\D/g, ''), true, `${lead.contact.fname} ${lead.contact.lname ?? ''}`.trim());
+                if (!conv.leadId)
+                    await prisma.waConversation.update({ where: { id: conv.id }, data: { leadId: lead.id } });
+                conversacion = { id: conv.id };
+            }
+        }
         if (!conversacion) {
             return reply.code(409).send({
                 error: 'Todavía no hay conversación con este contacto. WhatsApp no permite escribir primero salvo con una plantilla, y para eso el contacto tiene que existir en un número conectado.',

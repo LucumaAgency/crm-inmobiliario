@@ -154,10 +154,18 @@ export interface EnvioTexto {
 }
 export interface EnvioPlantilla {
     conversationId: string;
-    userId: string;
+    /** Null = lo mandó el CRM solo (envío automático a leads de formularios, services/wa-auto.ts). */
+    userId: string | null;
     templateName: string;
     language: string;
     variables?: string[];
+    /**
+     * Imagen de la cabecera, si la plantilla tiene encabezado de imagen. Meta exige mandarla
+     * en cada envío (la del ejemplo con que se aprobó no sirve): URL pública que Meta descarga.
+     */
+    headerImageUrl?: string | null;
+    /** Marca del envío automático, para no repetirlo si la cola reintenta. */
+    auto?: boolean;
 }
 /** ¿Se puede escribir texto libre ahora mismo? */
 export declare function ventanaAbierta(conv: {
@@ -176,10 +184,10 @@ export declare function enviarTexto(datos: EnvioTexto): Promise<{
     createdAt: Date;
     status: import(".prisma/client").$Enums.WaMessageStatus;
     raw: import("@prisma/client/runtime/library").JsonValue | null;
-    type: string;
     waMessageId: string | null;
     conversationId: string;
     direction: import(".prisma/client").$Enums.WaDirection;
+    type: string;
     body: string | null;
     media: import("@prisma/client/runtime/library").JsonValue | null;
     templateName: string | null;
@@ -204,10 +212,10 @@ export declare function enviarDocumento(datos: {
     createdAt: Date;
     status: import(".prisma/client").$Enums.WaMessageStatus;
     raw: import("@prisma/client/runtime/library").JsonValue | null;
-    type: string;
     waMessageId: string | null;
     conversationId: string;
     direction: import(".prisma/client").$Enums.WaDirection;
+    type: string;
     body: string | null;
     media: import("@prisma/client/runtime/library").JsonValue | null;
     templateName: string | null;
@@ -237,10 +245,10 @@ export declare function enviarAdjunto(datos: {
     createdAt: Date;
     status: import(".prisma/client").$Enums.WaMessageStatus;
     raw: import("@prisma/client/runtime/library").JsonValue | null;
-    type: string;
     waMessageId: string | null;
     conversationId: string;
     direction: import(".prisma/client").$Enums.WaDirection;
+    type: string;
     body: string | null;
     media: import("@prisma/client/runtime/library").JsonValue | null;
     templateName: string | null;
@@ -254,10 +262,10 @@ export declare function enviarPlantilla(datos: EnvioPlantilla): Promise<{
     createdAt: Date;
     status: import(".prisma/client").$Enums.WaMessageStatus;
     raw: import("@prisma/client/runtime/library").JsonValue | null;
-    type: string;
     waMessageId: string | null;
     conversationId: string;
     direction: import(".prisma/client").$Enums.WaDirection;
+    type: string;
     body: string | null;
     media: import("@prisma/client/runtime/library").JsonValue | null;
     templateName: string | null;
@@ -316,9 +324,9 @@ export declare function conversacionDe(numero: {
     createdAt: Date;
     updatedAt: Date;
     leadId: string | null;
+    waNumberId: string;
     organizationId: string;
     lastInboundAt: Date | null;
-    waNumberId: string;
     contactId: string;
     waId: string;
     windowExpiresAt: Date | null;

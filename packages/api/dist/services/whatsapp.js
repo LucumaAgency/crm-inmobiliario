@@ -411,6 +411,8 @@ export async function enviarPlantilla(datos) {
             name: datos.templateName,
             language: datos.language,
             variables: datos.variables ?? [],
+            ...(datos.headerImageUrl ? { headerImageUrl: datos.headerImageUrl } : {}),
+            ...(datos.auto ? { auto: true } : {}),
         },
     });
 }
@@ -779,6 +781,13 @@ function cuerpoPlantilla(waId, payload) {
     const nombre = String(payload?.name ?? '');
     const idioma = String(payload?.language ?? 'es');
     const variables = Array.isArray(payload?.variables) ? payload.variables : [];
+    const imagen = typeof payload?.headerImageUrl === 'string' ? payload.headerImageUrl : null;
+    const components = [];
+    if (imagen)
+        components.push({ type: 'header', parameters: [{ type: 'image', image: { link: imagen } }] });
+    if (variables.length) {
+        components.push({ type: 'body', parameters: variables.map((v) => ({ type: 'text', text: v })) });
+    }
     return {
         messaging_product: 'whatsapp',
         ...destinatario(waId),
@@ -786,16 +795,7 @@ function cuerpoPlantilla(waId, payload) {
         template: {
             name: nombre,
             language: { code: idioma },
-            ...(variables.length
-                ? {
-                    components: [
-                        {
-                            type: 'body',
-                            parameters: variables.map((v) => ({ type: 'text', text: v })),
-                        },
-                    ],
-                }
-                : {}),
+            ...(components.length ? { components } : {}),
         },
     };
 }

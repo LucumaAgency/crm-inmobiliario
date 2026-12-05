@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ORIGENES_MANUALES_CLINICA, PERMISOS_IDS, REDES, ROLES_BASE, esCuentaLucuma, esPermiso, formSchema, notasVozDisponibles, passwordSchema } from '@lucuma-crm/shared';
+import { ORIGENES_MANUALES_CLINICA, PERMISOS_IDS, REDES, ROLES_BASE, esCuentaLucuma, esPermiso, formSchema, normalizePhonePE, notasVozDisponibles, passwordSchema, reglaWaAuto, reglasWaAuto } from '@lucuma-crm/shared';
 import { prisma } from '../db.js';
 import { borrarSiHuerfano, guardar, urlPublica } from '../lib/media.js';
 import { audit, olvidarPermisos, requireAuth, requirePermiso, tiene } from '../lib/auth.js';
@@ -1196,6 +1196,98 @@ export default async function adminRoutes(app) {
             return reply.code(404).send({ error: 'Número no encontrado' });
         const { plantillasDe } = await import('../services/whatsapp.js');
         return plantillasDe(numero.phoneNumberId);
+    });
+    // ------------------------------------------- WhatsApp automático (services/wa-auto.ts)
+    /**
+     * Reglas + lo que hace falta para armarlas: números, páginas y los formularios de los que
+     * ya llegaron leads (Meta no da los nombres de los formularios con el token de la página
+     * sin otro permiso; se muestran por ID con cuántos leads trajeron).
+     */
+    app.get('/whatsapp/auto', { preHandler: canales }, async (req) => {
+        const organizationId = req.user.organizationId;
+        const [ajustes, numeros, paginas, formularios] = await Promise.all([
+            leerAjustes(organizationId),
+            prisma.waNumber.findMany({
+                where: { organizationId, active: true },
+                select: { id: true, displayNumber: true, owner: { select: { name: true } } },
+                orderBy: { createdAt: 'asc' },
+            }),
+            prisma.metaPage.findMany({
+                where: { organizationId, active: true },
+                select: { pageId: true, pageName: true },
+                orderBy: { createdAt: 'asc' },
+            }),
+            prisma.metaLead.groupBy({
+                by: ['pageId', 'metaFormId'],
+                where: { organizationId, metaFormId: { not: null } },
+                _count: { _all: true },
+                _max: { createdAt: true },
+            }),
+        ]);
+        return {
+            reglas: ajustes.waAuto,
+            numeros,
+            paginas,
+            formularios: formularios.map((f) => ({
+                pageId: f.pageId,
+                formId: f.metaFormId,
+                leads: f._count._all,
+                ultimo: f._max.createdAt,
+            })),
+        };
+    });
+    app.put('/whatsapp/auto', { preHandler: canales }, async (req, reply) => {
+        const parsed = reglasWaAuto.safeParse(req.body?.reglas);
+        if (!parsed.success) {
+            return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? 'Datos inválidos' });
+        }
+        const organizationId = req.user.organizationId;
+        const idsNumeros = parsed.data.map((r) => r.waNumberId).filter((x) => Boolean(x));
+        if (idsNumeros.length) {
+            const propios = await prisma.waNumber.count({ where: { id: { in: idsNumeros }, organizationId } });
+            if (propios !== new Set(idsNumeros).size)
+                return reply.code(400).send({ error: 'Número de WhatsApp no válido' });
+        }
+        const ajustes = await guardarAjustes(organizationId, { waAuto: parsed.data });
+        await audit(organizationId, req.user.id, 'whatsapp.auto', {
+            meta: { reglas: parsed.data.length, activas: parsed.data.filter((r) => r.activo).length },
+            ip: req.ip,
+        });
+        return { reglas: ajustes.waAuto };
+    });
+    /** Manda la regla a un teléfono de prueba con datos de ejemplo. */
+    app.post('/whatsapp/auto/prueba', { preHandler: canales }, async (req, reply) => {
+        const body = req.body;
+        const regla = reglaWaAuto.safeParse(body?.regla);
+        if (!regla.success)
+            return reply.code(400).send({ error: regla.error.issues[0]?.message ?? 'Regla inválida' });
+        const telefono = normalizePhonePE(String(body?.telefono ?? ''));
+        if (!telefono)
+            return reply.code(400).send({ error: 'Teléfono inválido' });
+        const { enviarPruebaWaAuto } = await import('../services/wa-auto.js');
+        try {
+            const mensaje = await enviarPruebaWaAuto({
+                organizationId: req.user.organizationId,
+                userId: req.user.id,
+                regla: regla.data,
+                telefonoE164: telefono,
+            });
+            return { ok: true, id: mensaje.id };
+        }
+        catch (e) {
+            const err = e;
+            return reply.code(err.statusCode ?? 500).send({ error: err.message });
+        }
+    });
+    /** Estado de un mensaje de prueba: Meta rechaza la plantilla segundos después de aceptarla. */
+    app.get('/whatsapp/mensajes/:id', { preHandler: canales }, async (req, reply) => {
+        const m = await prisma.waMessage.findFirst({
+            where: { id: req.params.id, conversation: { organizationId: req.user.organizationId } },
+            select: { status: true, error: true },
+        });
+        if (!m)
+            return reply.code(404).send({ error: 'Mensaje no encontrado' });
+        return m;
     });
     /** Un projectId de otra organización dejaría leads colgando de un proyecto ajeno. */
     async function proyectoValido(organizationId, projectId) {

@@ -34,6 +34,7 @@ const POR_DEFECTO = {
     sperant: { tokenCifrado: null, sperantProjectId: null },
     asesorPorDefecto: null,
     sedes: [],
+    waAuto: [],
 };
 export async function leerAjustes(organizationId) {
     const org = await prisma.organization.findUnique({
