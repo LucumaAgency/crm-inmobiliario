@@ -5,6 +5,7 @@ import { api } from '../lib/api.js';
 import MetaLeadAds from './MetaLeadAds.js';
 import WhatsAppNumeros from './WhatsAppNumeros.js';
 import PlantillasWhatsApp from './PlantillasWhatsApp.js';
+import WhatsAppAuto from './WhatsAppAuto.js';
 import Registro from './Registro.js';
 import EtapasEditor from './EtapasEditor.js';
 import AjustesVoz from './AjustesVoz.js';
@@ -395,6 +396,7 @@ export default function Ajustes({ rol: _rol }: { rol: string }) {
       {seccion === 'whatsapp' && (
         <>
           <WhatsAppNumeros />
+          <WhatsAppAuto />
           <PlantillasWhatsApp />
         </>
       )}

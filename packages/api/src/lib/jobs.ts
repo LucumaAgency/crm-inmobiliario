@@ -6,6 +6,7 @@ export type JobType =
   | 'sla.check'
   | 'meta.lead.fetch'
   | 'wa.send'
+  | 'wa.auto'
   | 'wa.media.fetch'
   | 'wa.coex.sync'
   | 'voz.procesar'

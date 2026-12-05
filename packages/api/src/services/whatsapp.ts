@@ -417,10 +417,18 @@ export interface EnvioTexto {
 
 export interface EnvioPlantilla {
   conversationId: string;
-  userId: string;
+  /** Null = lo mandó el CRM solo (envío automático a leads de formularios, services/wa-auto.ts). */
+  userId: string | null;
   templateName: string;
   language: string;
   variables?: string[];
+  /**
+   * Imagen de la cabecera, si la plantilla tiene encabezado de imagen. Meta exige mandarla
+   * en cada envío (la del ejemplo con que se aprobó no sirve): URL pública que Meta descarga.
+   */
+  headerImageUrl?: string | null;
+  /** Marca del envío automático, para no repetirlo si la cola reintenta. */
+  auto?: boolean;
 }
 
 /** ¿Se puede escribir texto libre ahora mismo? */
@@ -550,6 +558,8 @@ export async function enviarPlantilla(datos: EnvioPlantilla) {
       name: datos.templateName,
       language: datos.language,
       variables: datos.variables ?? [],
+      ...(datos.headerImageUrl ? { headerImageUrl: datos.headerImageUrl } : {}),
+      ...(datos.auto ? { auto: true } : {}),
     },
   });
 }
@@ -557,7 +567,7 @@ export async function enviarPlantilla(datos: EnvioPlantilla) {
 async function crearYEncolar(
   conv: { id: string },
   datos: {
-    userId: string;
+    userId: string | null;
     type: string;
     body?: string;
     templateName?: string;
@@ -953,6 +963,12 @@ function cuerpoPlantilla(waId: string, payload: Record<string, unknown> | null) 
   const nombre = String(payload?.name ?? '');
   const idioma = String(payload?.language ?? 'es');
   const variables = Array.isArray(payload?.variables) ? (payload!.variables as string[]) : [];
+  const imagen = typeof payload?.headerImageUrl === 'string' ? payload.headerImageUrl : null;
+  const components: Array<Record<string, unknown>> = [];
+  if (imagen) components.push({ type: 'header', parameters: [{ type: 'image', image: { link: imagen } }] });
+  if (variables.length) {
+    components.push({ type: 'body', parameters: variables.map((v) => ({ type: 'text', text: v })) });
+  }
   return {
     messaging_product: 'whatsapp',
     ...destinatario(waId),
@@ -960,16 +976,7 @@ function cuerpoPlantilla(waId: string, payload: Record<string, unknown> | null) 
     template: {
       name: nombre,
       language: { code: idioma },
-      ...(variables.length
-        ? {
-            components: [
-              {
-                type: 'body',
-                parameters: variables.map((v) => ({ type: 'text', text: v })),
-              },
-            ],
-          }
-        : {}),
+      ...(components.length ? { components } : {}),
     },
   };
 }

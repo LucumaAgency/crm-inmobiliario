@@ -390,3 +390,40 @@ alerta de los 15 minutos saltaría sobre un asesor que ya respondió.
 - **El refresco es por sondeo**, no por aviso del servidor: la lista se consulta cada 20 s y
   al volver a la pestaña, y el chat de la ficha cada 15 s. Con muchos asesores conectados
   conviene pasar a eventos del servidor.
+
+## Mensaje automático a leads de formularios de Meta (2026-12-05, rama `plantilla-automatica`)
+
+Pedido de Bastión (reunión del 2026-12-05 con Alonso): campañas con formulario instantáneo en
+vez de Click-to-WhatsApp; el lead entra al CRM y le llega solo un WhatsApp (imagen + texto)
+desde el número conectado, para que el asesor siga la conversación en la ficha.
+
+**Configuración:** Ajustes → WhatsApp → «Mensaje automático a leads de formularios de Meta»
+(permiso `canales.configurar`). Cada regla: página (o todas), formulario (o todos), número que
+envía (o el del asesor asignado), plantilla aprobada, una casilla por cada `{{n}}` del cuerpo
+(`{nombre}`, `{nombre_completo}`, `{proyecto}`, `{asesor}`, `{empresa}` o texto fijo) y la URL
+pública de la imagen si la plantilla tiene cabecera de imagen. Botón «Enviar prueba» a un
+celular con datos de ejemplo, que muestra si Meta lo entregó o por qué lo rechazó. Gana la
+regla más específica: formulario > página > todas. Se guardan en `Organization.settings.waAuto`
+(sin migración).
+
+**Flujo:** `procesarLeadgen` (meta.ts) → `programarWaAuto` → job `wa.auto` → `ejecutarWaAuto`
+(services/wa-auto.ts) → `enviarPlantilla` (con `headerImageUrl`, `userId` null y `auto: true`)
+→ `wa.send`. Crea la conversación con el teléfono del lead si no existía.
+
+**No se manda** a duplicados, spam, leads sin teléfono, ni si la persona ya escribió por
+WhatsApp (ventana abierta: contesta el asesor). Un reintento de la cola no repite el envío
+(busca un saliente `auto` posterior a la creación del lead). Cada caso deja una nota
+«sistema» en el lead. El envío automático **no** marca primer contacto: el SLA sigue midiendo
+al asesor.
+
+**De paso:** desde la ficha ya se puede mandar una plantilla a un lead que nunca escribió (antes
+respondía 409 «todavía no hay conversación»): sale del número del asesor del lead o del
+primero de la empresa.
+
+**Para que funcione en Bastión:** método de pago en el Administrador de WhatsApp; plantilla con
+cabecera de imagen aprobada (variables numeradas, no con nombre); aviso en el formulario de que
+lo contactarán por WhatsApp. Costo: marketing ~USD 0,07 por envío en Perú. Límite: clientes
+únicos por 24 h del portafolio (250 al empezar), no el tope mensual de la app.
+
+**Desplegar:** pull → `npm install` → reiniciar (sin `prisma:deploy`: no hay migración).
+Probado en local con Meta simulado (14 comprobaciones) y la pantalla con plantillas simuladas.

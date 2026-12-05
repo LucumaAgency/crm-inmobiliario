@@ -5,7 +5,7 @@
  * existiera no tiene nada guardado y tiene que comportarse de forma razonable igual.
  */
 import { prisma } from '../db.js';
-import type { Sede } from '@lucuma-crm/shared';
+import type { ReglaWaAuto, Sede } from '@lucuma-crm/shared';
 
 export interface AjustesOrg {
   /**
@@ -49,6 +49,11 @@ export interface AjustesOrg {
    * clínica» se elige una; sus datos se pueden mandar por WhatsApp desde la ficha.
    */
   sedes: Sede[];
+  /**
+   * Plantilla de WhatsApp que se manda sola a cada lead nuevo de un formulario instantáneo
+   * de Meta (Ajustes → WhatsApp → Mensaje automático). Ver services/wa-auto.ts.
+   */
+  waAuto: ReglaWaAuto[];
 }
 
 export const PROFORMA_NOTA_DEFECTO =
@@ -84,6 +89,7 @@ const POR_DEFECTO: AjustesOrg = {
   sperant: { tokenCifrado: null, sperantProjectId: null },
   asesorPorDefecto: null,
   sedes: [],
+  waAuto: [],
 };
 
 export async function leerAjustes(organizationId: string): Promise<AjustesOrg> {

@@ -81,6 +81,11 @@ async function procesar(job: { id: string; type: string; payload: unknown }) {
       const { despacharMensaje } = await import('./whatsapp.js');
       return despacharMensaje(String((job.payload as { messageId: string }).messageId));
     }
+    case 'wa.auto': {
+      // Plantilla automática a un lead de formulario instantáneo (services/wa-auto.ts).
+      const { ejecutarWaAuto } = await import('./wa-auto.js');
+      return ejecutarWaAuto(job.payload as { leadId: string; pageId: string; formId: string | null });
+    }
     case 'wa.media.fetch': {
       const { descargarMedia } = await import('./whatsapp.js');
       return descargarMedia(String((job.payload as { messageId: string }).messageId));

@@ -188,6 +188,18 @@ export async function procesarLeadgen(leadgenId: string): Promise<void> {
   ]);
 
   logLine(`meta: leadgen ${leadgenId} → lead ${resultado.leadId}`);
+
+  // WhatsApp automático (Ajustes → WhatsApp): solo a leads nuevos de verdad. Un duplicado
+  // ya tuvo su mensaje, y al spam no se le escribe.
+  if (resultado.leadId && !resultado.duplicated && !resultado.isSpam) {
+    const { programarWaAuto } = await import('./wa-auto.js');
+    await programarWaAuto({
+      organizationId: pagina.organizationId,
+      leadId: resultado.leadId,
+      pageId: pagina.pageId,
+      formId: datos.form_id ?? registro.metaFormId ?? null,
+    });
+  }
 }
 
 /**
