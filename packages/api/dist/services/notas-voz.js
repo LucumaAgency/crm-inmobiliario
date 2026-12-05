@@ -17,6 +17,7 @@ import { prisma } from '../db.js';
 import { env } from '../env.js';
 import { logError, logLine } from '../lib/log.js';
 import { rutaPrivada } from '../lib/privados.js';
+import { registrarUsoIa } from '../lib/uso-ia.js';
 /** Error que no se arregla reintentando: se anota en la nota y el job termina. */
 class ErrorDefinitivo extends Error {
 }
@@ -124,6 +125,7 @@ async function proponer(transcripcion, contexto) {
                 },
             ],
         });
+        await registrarUsoIa(contexto.organizationId, 'nota_voz', res);
         if (res.stop_reason === 'refusal') {
             throw new ErrorDefinitivo('Claude no pudo procesar esta nota.');
         }
@@ -174,6 +176,7 @@ export async function procesarNotaVoz(notaId) {
         const propuesta = await proponer(transcript, {
             cliente: `${nota.lead.contact.fname} ${nota.lead.contact.lname ?? ''}`.trim(),
             proyecto: nota.lead.project?.name ?? null,
+            organizationId: nota.organizationId,
         });
         await prisma.notaVoz.update({
             where: { id: nota.id },

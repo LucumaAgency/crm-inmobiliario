@@ -20,6 +20,7 @@ import { prisma } from '../db.js';
 import { env } from '../env.js';
 import { leerAjustes } from '../lib/ajustes.js';
 import { enqueue } from '../lib/jobs.js';
+import { registrarUsoIa } from '../lib/uso-ia.js';
 import { logError, logLine } from '../lib/log.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -203,20 +204,34 @@ async function pedirDecision(datos) {
         // recomiende para esa categoría, en la misma llamada.
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
-        system: sistema(datos.org),
+        // Caché: sistema + catálogo + instrucciones son iguales en todos los mensajes de la empresa
+        // hasta que cambie el inventario; se cobran a ~1/20 al leerlos de caché. Lo que cambia
+        // (hora, conversación) va después del punto de corte. Si el bloque es corto (< ~4k
+        // tokens) la API simplemente no lo cachea.
+        system: [{ type: 'text', text: sistema(datos.org) }],
         messages: [
             {
                 role: 'user',
-                content: `<catalogo>\n${datos.catalogo}\n</catalogo>\n\n` +
-                    `<instrucciones>\n${datos.instrucciones.trim() || 'Sin instrucciones adicionales.'}\n</instrucciones>\n\n` +
-                    `Fecha y hora en Lima: ${ahoraEnLima()}\n` +
-                    `Cliente: ${datos.cliente}.` +
-                    (datos.proyecto ? ` Proyecto de interés registrado: ${datos.proyecto}.` : '') +
-                    `\n\n<conversacion>\n${datos.historial}\n</conversacion>\n\n` +
-                    'Decide la respuesta al último mensaje del cliente.',
+                content: [
+                    {
+                        type: 'text',
+                        text: `<catalogo>\n${datos.catalogo}\n</catalogo>\n\n` +
+                            `<instrucciones>\n${datos.instrucciones.trim() || 'Sin instrucciones adicionales.'}\n</instrucciones>`,
+                        cache_control: { type: 'ephemeral' },
+                    },
+                    {
+                        type: 'text',
+                        text: `Fecha y hora en Lima: ${ahoraEnLima()}\n` +
+                            `Cliente: ${datos.cliente}.` +
+                            (datos.proyecto ? ` Proyecto de interés registrado: ${datos.proyecto}.` : '') +
+                            `\n\n<conversacion>\n${datos.historial}\n</conversacion>\n\n` +
+                            'Decide la respuesta al último mensaje del cliente.',
+                    },
+                ],
             },
         ],
     });
+    await registrarUsoIa(datos.organizationId, 'asistente_wa', res);
     if (res.stop_reason === 'refusal')
         return null;
     const texto = res.content.find((b) => b.type === 'text');
@@ -268,6 +283,7 @@ export async function responderConAsistente(conversationId, messageId) {
         .map((m) => `${m.direction === 'entrante' ? 'Cliente' : m.porBot ? 'Asistente' : 'Asesor'}: ${textoDe(m)}`)
         .join('\n');
     const datos = {
+        organizationId: conv.organizationId,
         org: conv.organization,
         catalogo: await catalogo(conv.organizationId),
         instrucciones: ajustes.asistenteWa.instrucciones,
