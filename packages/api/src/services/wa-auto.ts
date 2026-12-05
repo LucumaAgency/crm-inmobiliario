@@ -21,9 +21,20 @@
 import type { ReglaWaAuto } from '@lucuma-crm/shared';
 import { prisma } from '../db.js';
 import { leerAjustes } from '../lib/ajustes.js';
+import { urlPublica } from '../lib/media.js';
+import { env } from '../env.js';
 import { enqueue } from '../lib/jobs.js';
 import { logError, logLine } from '../lib/log.js';
 import { conversacionDe, enviarPlantilla } from './whatsapp.js';
+
+/**
+ * URL que Meta descarga para la cabecera. La subida al CRM se arma con APP_URL al enviar (no
+ * se guarda la URL completa: si cambia el dominio, las reglas siguen sirviendo).
+ */
+export function imagenDe(regla: ReglaWaAuto): string | null {
+  if (regla.imagen) return `${env.appUrl.replace(/\/$/, '')}${urlPublica(regla.imagen)}`;
+  return regla.imagenUrl ?? null;
+}
 
 /** La regla más específica que aplica: formulario exacto > página > todas. */
 export function elegirRegla(
@@ -168,7 +179,7 @@ export async function ejecutarWaAuto(payload: { leadId: string; pageId: string; 
     templateName: regla.plantilla,
     language: regla.idioma,
     variables,
-    headerImageUrl: regla.imagenUrl,
+    headerImageUrl: imagenDe(regla),
     auto: true,
   });
   await anotar(lead.id, `WhatsApp automático enviado con la plantilla «${regla.plantilla}» desde ${numero.displayNumber}.`);
@@ -204,6 +215,6 @@ export async function enviarPruebaWaAuto(datos: {
       asesor: (usuario?.name ?? '').split(' ')[0] ?? '',
       empresa: org.name,
     }),
-    headerImageUrl: datos.regla.imagenUrl,
+    headerImageUrl: imagenDe(datos.regla),
   });
 }

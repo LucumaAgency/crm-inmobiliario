@@ -29,9 +29,16 @@ export const reglaWaAuto = z.object({
   idioma: z.string().min(2).max(10),
   /** Una por cada {{n}} del cuerpo, en orden. */
   variables: z.array(z.string().max(300)).max(20),
-  /** Obligatoria si la plantilla tiene cabecera de imagen. */
+  /**
+   * Imagen de la cabecera (obligatoria si la plantilla la tiene). O una subida al CRM
+   * (`imagen`: ruta relativa en uploads/, servida pública en /media) o una URL externa.
+   * Si están las dos, gana la subida.
+   */
+  imagen: z.string().max(300).regex(/^[\w-]+\/[0-9a-f]{2}\/[0-9a-f]{32}\.(jpg|png)$/).nullable().default(null),
   imagenUrl: z.string().url().max(1000).nullable(),
 });
 
 export type ReglaWaAuto = z.infer<typeof reglaWaAuto>;
+/** Lo que se guarda/envía antes de pasar por el default de `imagen`. */
+export type ReglaWaAutoEntrada = z.input<typeof reglaWaAuto>;
 export const reglasWaAuto = z.array(reglaWaAuto).max(30);

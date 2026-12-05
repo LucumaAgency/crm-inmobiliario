@@ -400,8 +400,10 @@ desde el número conectado, para que el asesor siga la conversación en la ficha
 **Configuración:** Ajustes → WhatsApp → «Mensaje automático a leads de formularios de Meta»
 (permiso `canales.configurar`). Cada regla: página (o todas), formulario (o todos), número que
 envía (o el del asesor asignado), plantilla aprobada, una casilla por cada `{{n}}` del cuerpo
-(`{nombre}`, `{nombre_completo}`, `{proyecto}`, `{asesor}`, `{empresa}` o texto fijo) y la URL
-pública de la imagen si la plantilla tiene cabecera de imagen. Botón «Enviar prueba» a un
+(`{nombre}`, `{nombre_completo}`, `{proyecto}`, `{asesor}`, `{empresa}` o texto fijo) y la imagen
+si la plantilla tiene cabecera de imagen: se **sube al CRM** (JPG/PNG ≤ 5 MB, `POST
+/whatsapp/auto/imagen`, queda en uploads/ y se sirve pública en /media; la regla guarda la ruta en
+`imagen` y la URL completa se arma con APP_URL al enviar) o se pega una URL externa (`imagenUrl`). Botón «Enviar prueba» a un
 celular con datos de ejemplo, que muestra si Meta lo entregó o por qué lo rechazó. Gana la
 regla más específica: formulario > página > todas. Se guardan en `Organization.settings.waAuto`
 (sin migración).

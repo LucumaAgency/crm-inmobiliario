@@ -28,6 +28,7 @@ const nuevaRegla = (): ReglaWaAuto => ({
   plantilla: '',
   idioma: 'es',
   variables: [],
+  imagen: null,
   imagenUrl: null,
 });
 
@@ -58,6 +59,23 @@ function Regla({
   const [telefono, setTelefono] = useState('');
   const [estadoPrueba, setEstadoPrueba] = useState<string | null>(null);
   const set = (c: Partial<ReglaWaAuto>) => onCambio({ ...regla, ...c });
+  const [subiendo, setSubiendo] = useState(false);
+  const [errorImagen, setErrorImagen] = useState<string | null>(null);
+  async function subirImagen(archivo: File) {
+    setErrorImagen(null);
+    if (archivo.size > 5 * 1024 * 1024) return setErrorImagen('WhatsApp acepta imágenes de hasta 5 MB.');
+    setSubiendo(true);
+    try {
+      const datos = new FormData();
+      datos.append('archivo', archivo);
+      const res = await fetch('/api/v1/whatsapp/auto/imagen', { method: 'POST', credentials: 'same-origin', body: datos });
+      const c = await res.json().catch(() => ({}));
+      if (!res.ok) return setErrorImagen(c.error ?? `Error ${res.status}`);
+      set({ imagen: c.ruta, imagenUrl: null });
+    } finally {
+      setSubiendo(false);
+    }
+  }
 
   const plantilla = plantillas.find((p) => p.name === regla.plantilla && p.language === regla.idioma)
     ?? plantillas.find((p) => p.name === regla.plantilla);
@@ -97,7 +115,9 @@ function Regla({
     onError: (e) => setEstadoPrueba((e as Error).message),
   });
 
-  const listo = Boolean(regla.plantilla) && (!pideImagen || Boolean(regla.imagenUrl)) && !conNombres && !otraCabecera;
+  const tieneImagen = Boolean(regla.imagen || regla.imagenUrl);
+  const verImagen = regla.imagen ? `/media/${regla.imagen}` : regla.imagenUrl;
+  const listo = Boolean(regla.plantilla) && (!pideImagen || tieneImagen) && !conNombres && !otraCabecera;
 
   return (
     <div className="card" style={{ background: 'var(--superficie-2)', marginTop: 10 }}>
@@ -176,16 +196,38 @@ function Regla({
 
       {pideImagen && (
         <>
-          <label>Imagen de la cabecera (URL pública)</label>
-          <input
-            type="url"
-            placeholder="https://tusitio.com/wp-content/uploads/proyecto.jpg"
-            value={regla.imagenUrl ?? ''}
-            onChange={(e) => set({ imagenUrl: e.target.value.trim() || null })}
-          />
+          <label>Imagen de la cabecera</label>
+          <div className="fila" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
+            <label className="btn btn-sec" style={{ margin: 0, cursor: 'pointer' }}>
+              {subiendo ? 'Subiendo…' : regla.imagen ? 'Cambiar imagen' : 'Subir imagen'}
+              <input
+                type="file"
+                accept="image/jpeg,image/png"
+                hidden
+                disabled={subiendo}
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void subirImagen(f); }}
+              />
+            </label>
+            {regla.imagen && (
+              <button className="btn btn-sec" onClick={() => set({ imagen: null, activo: regla.imagenUrl ? regla.activo : false })}>
+                Quitar
+              </button>
+            )}
+            {errorImagen && <span className="error">{errorImagen}</span>}
+          </div>
+          {!regla.imagen && (
+            <>
+              <p className="meta" style={{ marginTop: 6 }}>o pega la dirección de una imagen ya publicada:</p>
+              <input
+                type="url"
+                placeholder="https://tusitio.com/wp-content/uploads/proyecto.jpg"
+                value={regla.imagenUrl ?? ''}
+                onChange={(e) => set({ imagenUrl: e.target.value.trim() || null })}
+              />
+            </>
+          )}
           <p className="meta" style={{ marginTop: 4 }}>
-            Meta la descarga en cada envío: JPG o PNG de hasta 5 MB, en una dirección que abra sin
-            iniciar sesión (por ejemplo, subida a la biblioteca de medios de tu web).
+            JPG o PNG de hasta 5 MB. Meta la descarga del CRM en cada envío.
           </p>
         </>
       )}
@@ -217,8 +259,8 @@ function Regla({
       {cuerpo && (
         <div className="card" style={{ marginTop: 10, background: 'var(--superficie, #fff)' }}>
           <div className="meta">Así le llega a «Ana Torres»:</div>
-          {pideImagen && regla.imagenUrl && (
-            <img src={regla.imagenUrl} alt="" style={{ maxWidth: 240, borderRadius: 8, marginTop: 6, display: 'block' }} />
+          {pideImagen && verImagen && (
+            <img src={verImagen} alt="" style={{ maxWidth: 240, borderRadius: 8, marginTop: 6, display: 'block' }} />
           )}
           <div style={{ whiteSpace: 'pre-wrap', marginTop: 6 }}>{vistaPrevia(cuerpo, regla.variables)}</div>
         </div>
@@ -238,7 +280,7 @@ function Regla({
           {estadoPrueba && <span className="meta">{estadoPrueba}</span>}
         </div>
       )}
-      {!listo && regla.plantilla && !regla.activo && pideImagen && !regla.imagenUrl && (
+      {!listo && regla.plantilla && !regla.activo && pideImagen && !tieneImagen && (
         <p className="meta">Falta la imagen de la cabecera para poder activarla.</p>
       )}
     </div>
