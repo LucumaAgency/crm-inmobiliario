@@ -280,6 +280,12 @@ function Regla({
           {estadoPrueba && <span className="meta">{estadoPrueba}</span>}
         </div>
       )}
+      {listo && (
+        <p className="meta" style={{ marginTop: 4 }}>
+          La prueba es un envío real: Meta la cobra a la cuenta de WhatsApp como cualquier otro
+          ({plantilla?.category === 'UTILITY' ? 'utilidad, unos USD 0,03' : 'marketing, unos USD 0,07'} en Perú).
+        </p>
+      )}
       {!listo && regla.plantilla && !regla.activo && pideImagen && !tieneImagen && (
         <p className="meta">Falta la imagen de la cabecera para poder activarla.</p>
       )}
