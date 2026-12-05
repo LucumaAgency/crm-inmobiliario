@@ -15,6 +15,9 @@ El catálogo marca cada tipología con `[ref <id>]` y «imagen disponible» / «
 ## Con el WhatsApp automático a leads de formularios
 El lead llena el formulario → le llega la plantilla (services/wa-auto.ts, no pausa al asistente) → si responde se abre la ventana y contesta el asistente → traspasa al asesor cuando hace falta.
 
+## Consumo y caché (2026-12-05)
+Cada llamada a Claude (asistente y notas de voz) deja una fila en `usos_ia` con tokens y costo estimado en USD (`lib/uso-ia.ts`, tarifas de lista; migración `20261205190000_uso_ia`). Lo ve **solo la cuenta de Lucuma** (dev@lucumaagency.com) en Ajustes → WhatsApp → «Consumo de IA» (GET `/uso-ia`, 404 para cualquier otro usuario); desde la org `lucuma` ve todas las empresas. El sistema + catálogo + instrucciones van con `cache_control` y la hora y la conversación después, para leerlos de caché (si el bloque es corto la API no cachea). La clave `ANTHROPIC_API_KEY` es UNA de Lucuma para todas las orgs: el cliente no pone la suya.
+
 ## Reglas
 - No cuenta como primer contacto: el SLA sigue corriendo para el asesor.
 - Espera 7 s y contesta solo al último mensaje del cliente (agrupa mensajes seguidos). Antes de enviar vuelve a comprobar que no llegó otro ni contestó un asesor.

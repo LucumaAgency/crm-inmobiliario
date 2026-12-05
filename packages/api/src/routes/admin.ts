@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { ORIGENES_MANUALES_CLINICA, PERMISOS_IDS, REDES, ROLES_BASE, esCuentaLucuma, esPermiso, formSchema, normalizePhonePE, notasVozDisponibles, asistenteWaDisponible, passwordSchema, reglaWaAuto, reglasWaAuto, type Permiso } from '@lucuma-crm/shared';
+import { ORIGENES_MANUALES_CLINICA, PERMISOS_IDS, REDES, ROLES_BASE, esCuentaLucuma, esPermiso, ORG_LUCUMA, formSchema, normalizePhonePE, notasVozDisponibles, asistenteWaDisponible, passwordSchema, reglaWaAuto, reglasWaAuto, type Permiso } from '@lucuma-crm/shared';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
 import { borrarSiHuerfano, guardar, urlPublica } from '../lib/media.js';
 import { audit, olvidarPermisos, requireAuth, requirePermiso, tiene } from '../lib/auth.js';
@@ -1345,6 +1346,49 @@ export default async function adminRoutes(app: FastifyInstance) {
     const res = await guardar(req.user!.organizationId, contenido, archivo.mimetype);
     if ('error' in res) return reply.code(400).send({ error: res.error });
     return { ruta: res.ruta, url: urlPublica(res.ruta) };
+  });
+
+  /**
+   * Consumo de IA por empresa y mes (lib/uso-ia.ts). Solo la cuenta de Lucuma: la IA la paga
+   * Lucuma y es dato para cobrar, no algo que vea el cliente. Desde la organización «lucuma»
+   * ve todas las empresas; desde otra, solo esa.
+   */
+  app.get('/uso-ia', async (req, reply) => {
+    const user = req.user!;
+    if (!esCuentaLucuma(user.email)) return reply.code(404).send({ error: 'No encontrado' });
+    const org = await prisma.organization.findUnique({ where: { id: user.organizationId }, select: { slug: true } });
+    const todas = org?.slug === ORG_LUCUMA;
+    const desde = new Date();
+    desde.setUTCMonth(desde.getUTCMonth() - 5, 1);
+    desde.setUTCHours(5, 0, 0, 0); // medianoche en Lima del día 1, hace 5 meses
+    const filas = await prisma.$queryRaw<
+      { organizationId: string; mes: string; funcion: string; llamadas: bigint; inputTokens: bigint | null; outputTokens: bigint | null; cacheRead: bigint | null; costoUsd: string | null }[]
+    >`SELECT organizationId, DATE_FORMAT(CONVERT_TZ(createdAt, '+00:00', '-05:00'), '%Y-%m') AS mes, funcion,
+             COUNT(*) AS llamadas, SUM(inputTokens) AS inputTokens, SUM(outputTokens) AS outputTokens,
+             SUM(cacheRead) AS cacheRead, SUM(costoUsd) AS costoUsd
+        FROM usos_ia
+       WHERE createdAt >= ${desde} ${todas ? Prisma.empty : Prisma.sql`AND organizationId = ${user.organizationId}`}
+       GROUP BY organizationId, mes, funcion
+       ORDER BY mes DESC`;
+    const orgs = await prisma.organization.findMany({
+      where: { id: { in: [...new Set(filas.map((f) => f.organizationId))] } },
+      select: { id: true, name: true, slug: true },
+    });
+    const nombre = new Map(orgs.map((o) => [o.id, o]));
+    return {
+      todas,
+      filas: filas.map((f) => ({
+        organizacion: nombre.get(f.organizationId)?.name ?? f.organizationId,
+        slug: nombre.get(f.organizationId)?.slug ?? null,
+        mes: f.mes,
+        funcion: f.funcion,
+        llamadas: Number(f.llamadas),
+        inputTokens: Number(f.inputTokens ?? 0),
+        outputTokens: Number(f.outputTokens ?? 0),
+        cacheRead: Number(f.cacheRead ?? 0),
+        costoUsd: Number(f.costoUsd ?? 0),
+      })),
+    };
   });
 
   /** Manda la regla a un teléfono de prueba con datos de ejemplo. */

@@ -17,6 +17,7 @@ import { prisma } from '../db.js';
 import { env } from '../env.js';
 import { logError, logLine } from '../lib/log.js';
 import { rutaPrivada } from '../lib/privados.js';
+import { registrarUsoIa } from '../lib/uso-ia.js';
 
 export interface Propuesta {
   resumen: string;
@@ -117,7 +118,7 @@ async function transcribir(audioPath: string, mime: string): Promise<string> {
 
 async function proponer(
   transcripcion: string,
-  contexto: { cliente: string; proyecto: string | null }
+  contexto: { cliente: string; proyecto: string | null; organizationId: string }
 ): Promise<Propuesta> {
   const anthropic = new Anthropic();
   try {
@@ -146,6 +147,7 @@ async function proponer(
       ],
     });
 
+    await registrarUsoIa(contexto.organizationId, 'nota_voz', res);
     if (res.stop_reason === 'refusal') {
       throw new ErrorDefinitivo('Claude no pudo procesar esta nota.');
     }
@@ -196,6 +198,7 @@ export async function procesarNotaVoz(notaId: string): Promise<void> {
     const propuesta = await proponer(transcript, {
       cliente: `${nota.lead.contact.fname} ${nota.lead.contact.lname ?? ''}`.trim(),
       proyecto: nota.lead.project?.name ?? null,
+      organizationId: nota.organizationId,
     });
     await prisma.notaVoz.update({
       where: { id: nota.id },

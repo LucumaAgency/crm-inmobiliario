@@ -10,6 +10,7 @@ import Registro from './Registro.js';
 import EtapasEditor from './EtapasEditor.js';
 import AjustesVoz from './AjustesVoz.js';
 import AjustesAsistenteWa from './AjustesAsistenteWa.js';
+import ConsumoIa from './ConsumoIa.js';
 import AjustesEmbudo from './AjustesEmbudo.js';
 import AjustesSedes from './AjustesSedes.js';
 import { useVertical } from '../lib/vertical.js';
@@ -399,6 +400,7 @@ export default function Ajustes({ rol: _rol }: { rol: string }) {
           <WhatsAppNumeros />
           <WhatsAppAuto />
           {asistenteWaDisponible(me.data?.organization?.slug) && puede('embudo.configurar') && <AjustesAsistenteWa />}
+          <ConsumoIa />
           <PlantillasWhatsApp />
         </>
       )}
