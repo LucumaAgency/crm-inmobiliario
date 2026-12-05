@@ -317,6 +317,12 @@ async function recibirUno(
     await enqueue('email.send', { kind: 'wa_inbound', conversationId: conversacion.id, messageId: mensaje.id });
   }
 
+  // Asistente automático: el job decide si corresponde (org, ajuste, pausa, ventana).
+  const guardadoBot = await prisma.waMessage.findUnique({ where: { waMessageId: mensaje.id }, select: { id: true } });
+  if (guardadoBot && !conversacion.botPausado) {
+    await enqueue('wa.bot.responder', { conversationId: conversacion.id, messageId: guardadoBot.id });
+  }
+
   // Imagen, audio, sticker, video o documento: se descarga aparte para que el webhook
   // responda rápido (Meta reintenta si tarda) y el archivo quede en el CRM.
   if (media && typeof media.id === 'string' && media.id) {
@@ -496,7 +502,9 @@ export async function enviarDocumento(datos: {
  */
 export async function enviarAdjunto(datos: {
   conversationId: string;
-  userId: string;
+  /** null = lo mandó el asistente automático (porBot). */
+  userId: string | null;
+  porBot?: boolean;
   tipo: 'image' | 'video' | 'document';
   rutaRelativa: string;
   filename: string;
@@ -518,6 +526,7 @@ export async function enviarAdjunto(datos: {
       type: datos.tipo,
       body: datos.caption ?? (datos.tipo === 'document' ? datos.filename : null),
       userId: datos.userId,
+      porBot: datos.porBot ?? false,
       status: 'pendiente',
       media: { mime: datos.mime, path: datos.rutaRelativa, filename: datos.filename, bytes: datos.bytes } as never,
       raw: {

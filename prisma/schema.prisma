@@ -731,6 +731,10 @@ model WaConversation {
   lastOutboundAt  DateTime?
   // Mensajes entrantes que todavia nadie abrio en el CRM.
   unread          Int          @default(0)
+  // Asistente automatico (services/asistente-wa.ts): deja de contestar al traspasar al
+  // asesor o cuando un asesor escribe a mano. El asesor lo puede reactivar desde el chat.
+  botPausado      Boolean      @default(false)
+  botMotivo       String?      @db.Text
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
@@ -778,6 +782,8 @@ model WaMessage {
   // Por dónde llegó un saliente que no salió del CRM: telefono (smb_message_echoes,
   // el asesor escribió desde la app) | historial (importado al conectar). Null = normal.
   via            String?
+  // Lo escribio el asistente automatico, no una persona.
+  porBot         Boolean         @default(false)
   // El payload de Meta tal cual, por si el mapeo se queda corto.
   raw            Json?
   sentAt         DateTime?

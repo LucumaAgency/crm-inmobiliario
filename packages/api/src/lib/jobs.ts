@@ -10,6 +10,7 @@ export type JobType =
   | 'wa.media.fetch'
   | 'wa.coex.sync'
   | 'voz.procesar'
+  | 'wa.bot.responder'
   | 'conversion.push'
   | 'retention.purge';
 

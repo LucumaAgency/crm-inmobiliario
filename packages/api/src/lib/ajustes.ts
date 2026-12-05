@@ -54,6 +54,12 @@ export interface AjustesOrg {
    * de Meta (Ajustes → WhatsApp → Mensaje automático). Ver services/wa-auto.ts.
    */
   waAuto: ReglaWaAuto[];
+  /**
+   * Asistente automático de WhatsApp (services/asistente-wa.ts): Claude contesta al
+   * cliente y traspasa al asesor cuando hace falta una persona. `instrucciones` es lo que
+   * el gerente quiere que sepa (horario, dirección, cómo agendar, preguntas frecuentes).
+   */
+  asistenteWa: { activo: boolean; instrucciones: string };
 }
 
 export const PROFORMA_NOTA_DEFECTO =
@@ -90,6 +96,7 @@ const POR_DEFECTO: AjustesOrg = {
   asesorPorDefecto: null,
   sedes: [],
   waAuto: [],
+  asistenteWa: { activo: false, instrucciones: '' },
 };
 
 export async function leerAjustes(organizationId: string): Promise<AjustesOrg> {

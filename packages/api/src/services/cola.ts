@@ -24,7 +24,7 @@ import { prisma } from '../db.js';
 import { env } from '../env.js';
 import { logError, logLine } from '../lib/log.js';
 import { backoffMinutes } from '../lib/jobs.js';
-import { newLeadEmail, sendMail, waInboundEmail } from '../lib/mail.js';
+import { newLeadEmail, sendMail, waInboundEmail, waTraspasoEmail } from '../lib/mail.js';
 import { leadUrl } from './capture.js';
 import { urlDeOrganizacion } from '../lib/tenant.js';
 
@@ -99,6 +99,16 @@ async function procesar(job: { id: string; type: string; payload: unknown }) {
       const { procesarNotaVoz } = await import('./notas-voz.js');
       return procesarNotaVoz(String((job.payload as { notaId: string }).notaId));
     }
+    case 'wa.bot.responder': {
+      const { responderConAsistente } = await import('./asistente-wa.js');
+      const p = job.payload as { conversationId: string; messageId: string };
+      // Tarea desprendida: la cola va de a un job y el asistente espera y llama a Claude
+      // (10-20 s). Encolado aquí no frenaría los envíos de los asesores.
+      void responderConAsistente(String(p.conversationId), String(p.messageId)).catch((err) =>
+        logError('[cola] asistente de WhatsApp:', err)
+      );
+      return;
+    }
     case 'retention.purge':
       return; // Fase 2: purga según política de retención
     case 'webhook.deliver':
@@ -115,6 +125,7 @@ async function enviarEmail(payload: Record<string, unknown>) {
   if (payload.kind === 'wa_desconectado') {
     return avisarNumeroDesconectado(String(payload.waNumberId), String(payload.detalle ?? ''));
   }
+  if (payload.kind === 'wa_traspaso') return avisarTraspaso(String(payload.conversationId));
   if (payload.kind !== 'new_lead') return;
   const lead = await prisma.lead.findUnique({
     where: { id: String(payload.leadId) },
@@ -246,6 +257,39 @@ async function avisarNumeroDesconectado(waNumberId: string, detalle: string) {
         `<a href="${url}">Ajustes → WhatsApp</a> y pulsa «Conectar WhatsApp».</p>`,
     });
   }
+}
+
+/** El asistente de WhatsApp dejó la conversación: el asesor tiene que seguir él. */
+async function avisarTraspaso(conversationId: string) {
+  const c = await prisma.waConversation.findUnique({
+    where: { id: conversationId },
+    include: {
+      contact: { select: { fname: true, lname: true, phone: true } },
+      lead: {
+        select: {
+          id: true,
+          owner: { select: { email: true } },
+          project: { select: { name: true } },
+          organization: { select: { slug: true } },
+        },
+      },
+      messages: { orderBy: { createdAt: 'desc' }, take: 4 },
+    },
+  });
+  if (!c?.lead) return;
+  if (!c.lead.owner?.email) {
+    logLine(`[cola] traspaso del asistente en el lead ${c.lead.id} sin asesor asignado: no hay a quién avisar`);
+    return;
+  }
+  const mail = waTraspasoEmail({
+    contactName: `${c.contact.fname} ${c.contact.lname ?? ''}`.trim(),
+    phone: c.contact.phone,
+    project: c.lead.project?.name,
+    motivo: c.botMotivo ?? 'El asistente pidió que siga una persona.',
+    messages: c.messages.reverse().map((m) => `${m.direction === 'entrante' ? 'Cliente' : m.porBot ? 'Asistente' : 'Asesor'}: ${m.body ?? `[${m.type}]`}`),
+    url: leadUrl(c.lead.id, c.lead.organization?.slug),
+  });
+  await sendMail({ to: c.lead.owner.email, ...mail });
 }
 
 /** SLA de primer contacto: la conversión cae en picada después de la primera hora. */

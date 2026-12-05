@@ -129,6 +129,26 @@ export function waInboundEmail(d: {
   };
 }
 
+export function waTraspasoEmail(d: {
+  contactName: string;
+  phone?: string | null;
+  project?: string | null;
+  motivo: string;
+  messages: string[];
+  url: string;
+}) {
+  const quien = d.phone ? `${d.contactName} (${d.phone})` : d.contactName;
+  const lista = d.messages.map((m) => `<li style="margin:4px 0">${escapeHtml(m.slice(0, 300))}</li>`).join('');
+  return {
+    subject: `Te toca: ${d.contactName} en WhatsApp${d.project ? ` · ${d.project}` : ''}`,
+    html: `<p>El asistente automático atendió a <strong>${escapeHtml(quien)}</strong> y te pasa la conversación.</p>
+<p><strong>Por qué:</strong> ${escapeHtml(d.motivo)}</p>
+<ul style="font-family:sans-serif;font-size:14px;padding-left:18px">${lista}</ul>
+<p><a href="${d.url}">Seguir la conversación en el CRM</a></p>
+<p style="color:#888;font-size:12px">El asistente ya no le contesta a este cliente. Puedes reactivarlo desde el chat de la ficha.</p>`,
+  };
+}
+
 function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }

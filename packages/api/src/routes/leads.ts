@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { Prisma } from '@prisma/client';
-import { ETAPA_DERIVADO, ORIGENES_MANUALES_CLINICA, REDES, activityInput, etiquetas, leadListQuery, normalizeDocument, normalizeEmail, normalizePhonePE, notasVozDisponibles, seguimientoInput, seguimientoPatch, type CampoRed } from '@lucuma-crm/shared';
+import { ETAPA_DERIVADO, ORIGENES_MANUALES_CLINICA, REDES, activityInput, etiquetas, leadListQuery, normalizeDocument, normalizeEmail, normalizePhonePE, notasVozDisponibles, asistenteWaDisponible, seguimientoInput, seguimientoPatch, type CampoRed } from '@lucuma-crm/shared';
 import { prisma } from '../db.js';
 import { audit, requireAuth, requirePermiso, scopeForUser, tiene } from '../lib/auth.js';
 import { assignLead } from '../services/assign.js';
@@ -547,9 +547,13 @@ export default async function leadRoutes(app: FastifyInstance) {
       return { ...m, body: r.texto ?? null, type: r.tipo };
     });
 
+    const org = await prisma.organization.findUnique({ where: { id: user.organizationId }, select: { slug: true } });
+    const asistente = asistenteWaDisponible(org?.slug) && (await leerAjustes(user.organizationId)).asistenteWa.activo;
+
     return {
       conversacion: { ...conversacion, messages: mensajes, unread: 0 },
       ventanaAbierta: ventanaAbierta(conversacion),
+      asistente,
     };
   });
 
@@ -653,6 +657,7 @@ export default async function leadRoutes(app: FastifyInstance) {
         bytes: res.bytes,
         caption: caption || undefined,
       });
+      await pausarAsistente(conversacion.id, user.name);
       await prisma.lead.update({
         where: { id: lead.id },
         data: { lastActivityAt: new Date(), ...(lead.firstContactAt ? {} : { firstContactAt: new Date() }) },
@@ -662,6 +667,39 @@ export default async function leadRoutes(app: FastifyInstance) {
       const err = e as Error & { statusCode?: number };
       return reply.code(err.statusCode ?? 500).send({ error: err.message });
     }
+  });
+
+  /** Pausar o reactivar el asistente automático en la conversación del lead. */
+  app.post<{ Params: { id: string } }>('/:id/whatsapp/asistente', { preHandler: escritura }, async (req, reply) => {
+    const user = req.user!;
+    const parsed = z.object({ activo: z.boolean() }).strict().safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'Datos inválidos' });
+    const lead = await prisma.lead.findFirst({
+      where: { id: req.params.id, ...scopeForUser(user) },
+      select: { id: true, contactId: true },
+    });
+    if (!lead) return reply.code(404).send({ error: 'Lead no encontrado' });
+    const conversacion = await prisma.waConversation.findFirst({
+      where: { organizationId: user.organizationId, contactId: lead.contactId },
+      orderBy: { updatedAt: 'desc' },
+      select: { id: true },
+    });
+    if (!conversacion) return reply.code(409).send({ error: 'No hay conversación de WhatsApp con este contacto.' });
+    await prisma.waConversation.update({
+      where: { id: conversacion.id },
+      data: parsed.data.activo
+        ? { botPausado: false, botMotivo: null }
+        : { botPausado: true, botMotivo: `Pausado a mano por ${user.name}.` },
+    });
+    await prisma.activity.create({
+      data: {
+        leadId: lead.id,
+        userId: user.id,
+        type: 'sistema',
+        body: parsed.data.activo ? 'Asistente de WhatsApp reactivado' : 'Asistente de WhatsApp pausado',
+      },
+    });
+    return { ok: true };
   });
 
   /** Enviar. Texto dentro de la ventana de 24 h, plantilla fuera de ella. */
@@ -730,6 +768,8 @@ export default async function leadRoutes(app: FastifyInstance) {
             language: parsed.data.language,
             variables: parsed.data.variables,
           });
+
+    await pausarAsistente(conversacion.id, user.name);
 
     /**
      * Escribirle al cliente ES el primer contacto. Sin esto, el lead seguiría contando
@@ -1349,5 +1389,16 @@ export default async function leadRoutes(app: FastifyInstance) {
       orderBy: { dueAt: 'asc' },
       take: 300,
     });
+  });
+}
+
+/**
+ * Un asesor escribió a mano: el asistente automático deja la conversación. Dos voces
+ * contestando a la vez confunden al cliente. Se reactiva desde el chat.
+ */
+async function pausarAsistente(conversationId: string, quien: string) {
+  await prisma.waConversation.updateMany({
+    where: { id: conversationId, botPausado: false },
+    data: { botPausado: true, botMotivo: `Respondió ${quien}.` },
   });
 }
