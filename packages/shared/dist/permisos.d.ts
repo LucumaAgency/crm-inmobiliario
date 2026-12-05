@@ -117,6 +117,11 @@ export declare function puedeVerClientes(o: {
  */
 export declare function notasVozDisponibles(orgSlug: string | null | undefined): boolean;
 /**
+ * Asistente automático de WhatsApp: Lucuma (piloto) y Bastión (desde 2026-12-05). En las demás
+ * organizaciones no se muestra ni se puede prender.
+ */
+export declare function asistenteWaDisponible(orgSlug: string | null | undefined): boolean;
+/**
  * Organizaciones que migraron desde Sperant: solo en ellas tiene sentido filtrar por
  * «Importados de Sperant» / «Creados en el CRM».
  */

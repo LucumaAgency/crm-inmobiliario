@@ -78,6 +78,7 @@ export declare function enviarPruebaWaAuto(datos: {
     templateName: string | null;
     userId: string | null;
     via: string | null;
+    porBot: boolean;
     sentAt: Date | null;
 }>;
 export {};

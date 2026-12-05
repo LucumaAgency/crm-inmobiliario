@@ -193,6 +193,7 @@ export declare function enviarTexto(datos: EnvioTexto): Promise<{
     templateName: string | null;
     userId: string | null;
     via: string | null;
+    porBot: boolean;
     sentAt: Date | null;
 }>;
 /**
@@ -221,6 +222,7 @@ export declare function enviarDocumento(datos: {
     templateName: string | null;
     userId: string | null;
     via: string | null;
+    porBot: boolean;
     sentAt: Date | null;
 }>;
 /**
@@ -232,7 +234,9 @@ export declare function enviarDocumento(datos: {
  */
 export declare function enviarAdjunto(datos: {
     conversationId: string;
-    userId: string;
+    /** null = lo mandó el asistente automático (porBot). */
+    userId: string | null;
+    porBot?: boolean;
     tipo: 'image' | 'video' | 'document';
     rutaRelativa: string;
     filename: string;
@@ -254,6 +258,7 @@ export declare function enviarAdjunto(datos: {
     templateName: string | null;
     userId: string | null;
     via: string | null;
+    porBot: boolean;
     sentAt: Date | null;
 }>;
 export declare function enviarPlantilla(datos: EnvioPlantilla): Promise<{
@@ -271,6 +276,7 @@ export declare function enviarPlantilla(datos: EnvioPlantilla): Promise<{
     templateName: string | null;
     userId: string | null;
     via: string | null;
+    porBot: boolean;
     sentAt: Date | null;
 }>;
 /**
@@ -332,6 +338,8 @@ export declare function conversacionDe(numero: {
     windowExpiresAt: Date | null;
     lastOutboundAt: Date | null;
     unread: number;
+    botPausado: boolean;
+    botMotivo: string | null;
 }>;
 /** Texto y tipo de un mensaje entrante. Lo que no es texto se anota, no se descarga. */
 export declare function interpretar(m: MensajeEntrante): {

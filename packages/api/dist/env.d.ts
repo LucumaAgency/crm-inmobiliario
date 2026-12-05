@@ -63,6 +63,10 @@ export declare const env: {
         claudeActivo: boolean;
         modeloResumen: string;
     };
+    /** Asistente automático de WhatsApp. Usa la misma ANTHROPIC_API_KEY que las notas de voz. */
+    asistenteWa: {
+        modelo: string;
+    };
     /**
      * Respaldos diarios (services/respaldos.ts). Sin las tres de Google, el respaldo se
      * genera igual en el servidor pero no sale a Drive, y Ajustes → Respaldos lo avisa.

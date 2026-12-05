@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ORIGENES_MANUALES_CLINICA, PERMISOS_IDS, REDES, ROLES_BASE, esCuentaLucuma, esPermiso, formSchema, normalizePhonePE, notasVozDisponibles, passwordSchema, reglaWaAuto, reglasWaAuto } from '@lucuma-crm/shared';
+import { ORIGENES_MANUALES_CLINICA, PERMISOS_IDS, REDES, ROLES_BASE, esCuentaLucuma, esPermiso, formSchema, normalizePhonePE, notasVozDisponibles, asistenteWaDisponible, passwordSchema, reglaWaAuto, reglasWaAuto } from '@lucuma-crm/shared';
 import { prisma } from '../db.js';
 import { borrarSiHuerfano, guardar, urlPublica } from '../lib/media.js';
 import { audit, olvidarPermisos, requireAuth, requirePermiso, tiene } from '../lib/auth.js';
@@ -209,6 +209,7 @@ export default async function adminRoutes(app) {
         const parsed = z
             .object({
             transcribirVoz: z.boolean().optional(),
+            asistenteWa: z.object({ activo: z.boolean(), instrucciones: z.string().trim().max(6000) }).strict().optional(),
             motivosPerdida: z.array(z.string().trim().min(1).max(120)).max(30).optional(),
             descuentoMaximoPct: z.number().min(0).max(100).nullable().optional(),
             nivelesInteres: z.tuple([z.string().trim().min(1).max(30), z.string().trim().min(1).max(30), z.string().trim().min(1).max(30)]).optional(),
@@ -233,6 +234,11 @@ export default async function adminRoutes(app) {
             const org = await prisma.organization.findUnique({ where: { id: req.user.organizationId }, select: { slug: true } });
             if (!notasVozDisponibles(org?.slug))
                 return reply.code(404).send({ error: 'Las notas de voz no están disponibles.' });
+        }
+        if (parsed.data.asistenteWa !== undefined) {
+            const org = await prisma.organization.findUnique({ where: { id: req.user.organizationId }, select: { slug: true } });
+            if (!asistenteWaDisponible(org?.slug))
+                return reply.code(404).send({ error: 'El asistente de WhatsApp no está disponible.' });
         }
         const ajustes = await guardarAjustes(req.user.organizationId, parsed.data);
         await audit(req.user.organizationId, req.user.id, 'org.ajustes', { meta: parsed.data });

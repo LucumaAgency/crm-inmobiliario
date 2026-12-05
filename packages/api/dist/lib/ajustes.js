@@ -35,6 +35,7 @@ const POR_DEFECTO = {
     asesorPorDefecto: null,
     sedes: [],
     waAuto: [],
+    asistenteWa: { activo: false, instrucciones: '' },
 };
 export async function leerAjustes(organizationId) {
     const org = await prisma.organization.findUnique({

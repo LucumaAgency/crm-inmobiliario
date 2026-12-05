@@ -56,3 +56,14 @@ export declare function waInboundEmail(d: {
     subject: string;
     html: string;
 };
+export declare function waTraspasoEmail(d: {
+    contactName: string;
+    phone?: string | null;
+    project?: string | null;
+    motivo: string;
+    messages: string[];
+    url: string;
+}): {
+    subject: string;
+    html: string;
+};
