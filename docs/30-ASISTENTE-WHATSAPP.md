@@ -27,6 +27,9 @@ Cada llamada a Claude (asistente y notas de voz) deja una fila en `usos_ia` con 
 - Corre como tarea desprendida (job `wa.bot.responder` lo dispara y vuelve): la cola va de a un job y no debe frenar los envíos de los asesores.
 - Mensajes del bot: `wa_messages.porBot = true`, `userId` null; en el chat salen con «· asistente».
 
+## Proveedor de IA: OpenAI o Claude (2026-12-05)
+`env.asistenteWa.proveedor`: `WA_BOT_PROVEEDOR=openai|anthropic`; sin fijarlo, Anthropic si está `ANTHROPIC_API_KEY` y si no OpenAI con `OPENAI_API_KEY` (la misma de las notas de voz). OpenAI: Chat Completions con `response_format` json_schema estricto, modelo `WA_BOT_MODEL_OPENAI` (por defecto `gpt-4.1-mini`); caché automática por prefijo (sistema + catálogo en el mensaje de sistema). Sin ninguna clave, el asistente no contesta y Ajustes lo avisa. El consumo de los dos va a `usos_ia`. El resumen de notas de voz sigue siendo solo con Claude.
+
 ## Configuración
 - `ANTHROPIC_API_KEY` (la misma de notas de voz). Modelo: `WA_BOT_MODEL`, por defecto `claude-opus-5-5`, effort low, salida JSON con esquema, `fallbacks: "default"`.
 - Ajuste por org: `settings.asistenteWa = { activo, instrucciones }` (apagado por defecto).

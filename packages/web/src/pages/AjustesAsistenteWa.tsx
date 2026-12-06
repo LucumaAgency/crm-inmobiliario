@@ -4,11 +4,11 @@ import { api } from '../lib/api.js';
 
 interface Ajustes {
   asistenteWa: { activo: boolean; instrucciones: string };
-  servidor: { openai: boolean; claude: boolean };
+  servidor: { openai: boolean; claude: boolean; asistente?: 'openai' | 'anthropic' | '' };
 }
 
 /**
- * Asistente automático de WhatsApp: Claude contesta con el catálogo y estas instrucciones,
+ * Asistente automático de WhatsApp: la IA contesta con el catálogo y estas instrucciones,
  * y pasa la conversación al asesor cuando hace falta una persona.
  */
 export default function AjustesAsistenteWa() {
@@ -32,7 +32,7 @@ export default function AjustesAsistenteWa() {
     <div className="card">
       <strong>Asistente automático</strong>
       <p className="meta" style={{ marginTop: 6 }}>
-        Claude contesta a los clientes al instante con los proyectos, tipologías y unidades
+        La IA contesta a los clientes al instante con los proyectos, tipologías y unidades
         disponibles del CRM. Cuando el cliente quiere visitar, pide una cotización, negocia, reclama
         o pregunta algo que no está en los datos, le avisa que lo atenderá un asesor, deja de
         contestar y le manda un correo al asesor del lead. Si un asesor escribe a mano, el asistente
@@ -74,17 +74,17 @@ export default function AjustesAsistenteWa() {
         </button>
       </div>
 
-      {a.asistenteWa.activo && !a.servidor.claude && (
+      {a.asistenteWa.activo && !a.servidor.asistente && (
         <div className="card" style={{ background: 'var(--ambar-tinte)', borderColor: 'var(--ambar-borde)', marginTop: 12, marginBottom: 0 }}>
           <strong>Falta configurar el servidor</strong>
           <p className="meta" style={{ marginTop: 4, marginBottom: 0 }}>
-            Sin <code className="codigo">ANTHROPIC_API_KEY</code> el asistente no contesta. Se agrega en las
+            Sin <code className="codigo">OPENAI_API_KEY</code> ni <code className="codigo">ANTHROPIC_API_KEY</code> el asistente no contesta. Se agrega en las
             variables del CRM en Plesk y luego se reinicia la aplicación.
           </p>
         </div>
       )}
       <p className="meta" style={{ marginTop: 10 }}>
-        <strong>Ley 29733:</strong> los mensajes del cliente se envían a Anthropic (EE. UU.) para generar la
+        <strong>Ley 29733:</strong> los mensajes del cliente se envían a {a.servidor.asistente === 'openai' ? 'OpenAI' : 'Anthropic'} (EE. UU.) para generar la
         respuesta. Debe figurar en la política de privacidad.
       </p>
       {guardar.isError && <p className="error">{(guardar.error as Error).message}</p>}
