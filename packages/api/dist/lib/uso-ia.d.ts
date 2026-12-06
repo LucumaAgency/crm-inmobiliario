@@ -10,5 +10,5 @@ export declare function costoUsd(modelo: string, u: Uso): number;
 export declare function registrarUsoIa(organizationId: string, funcion: FuncionIa, res: {
     model?: string;
     usage?: Uso | null;
-}): Promise<void>;
+}, clavePropia?: boolean): Promise<void>;
 export {};

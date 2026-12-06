@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ORIGENES_MANUALES_CLINICA, PERMISOS_IDS, REDES, ROLES_BASE, esCuentaLucuma, esPermiso, ORG_LUCUMA, formSchema, normalizePhonePE, notasVozDisponibles, asistenteWaDisponible, passwordSchema, reglaWaAuto, reglasWaAuto } from '@lucuma-crm/shared';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
+import { estadoClaveIa, guardarClaveIa, probarClaveIa } from '../lib/ia-clave.js';
 import { borrarSiHuerfano, guardar, urlPublica } from '../lib/media.js';
 import { audit, olvidarPermisos, requireAuth, requirePermiso, tiene } from '../lib/auth.js';
 import { generatePublicKey, generateSecretKey, hashKey } from '../lib/keys.js';
@@ -244,6 +245,46 @@ export default async function adminRoutes(app) {
         const ajustes = await guardarAjustes(req.user.organizationId, parsed.data);
         await audit(req.user.organizationId, req.user.id, 'org.ajustes', { meta: parsed.data });
         return ajustes;
+    });
+    // ------------------------------------------------------ clave de IA propia
+    /**
+     * La empresa puede usar su propia clave de OpenAI o Anthropic para el asistente (lib/ia-clave.ts).
+     * Nunca se devuelve la clave: solo el proveedor y los últimos 4 caracteres.
+     */
+    const asistenteDisponible = async (organizationId) => {
+        const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { slug: true } });
+        return asistenteWaDisponible(org?.slug);
+    };
+    app.get('/asistente/ia', { preHandler: embudo }, async (req, reply) => {
+        if (!(await asistenteDisponible(req.user.organizationId)))
+            return reply.code(404).send({ error: 'No disponible' });
+        return estadoClaveIa(req.user.organizationId);
+    });
+    app.put('/asistente/ia', { preHandler: embudo }, async (req, reply) => {
+        const organizationId = req.user.organizationId;
+        if (!(await asistenteDisponible(organizationId)))
+            return reply.code(404).send({ error: 'No disponible' });
+        const parsed = z
+            .object({ proveedor: z.enum(['openai', 'anthropic']), clave: z.string().trim().min(20).max(300).regex(/^\S+$/) })
+            .strict()
+            .safeParse(req.body);
+        if (!parsed.success)
+            return reply.code(400).send({ error: 'Pega la clave completa, sin espacios.' });
+        const { proveedor, clave } = parsed.data;
+        const falla = await probarClaveIa(proveedor, clave);
+        if (falla)
+            return reply.code(400).send({ error: falla });
+        await guardarClaveIa(organizationId, proveedor, clave);
+        await audit(organizationId, req.user.id, 'asistente.ia_clave', { meta: { proveedor, ultimos4: clave.slice(-4) }, ip: req.ip });
+        return estadoClaveIa(organizationId);
+    });
+    app.delete('/asistente/ia', { preHandler: embudo }, async (req, reply) => {
+        const organizationId = req.user.organizationId;
+        if (!(await asistenteDisponible(organizationId)))
+            return reply.code(404).send({ error: 'No disponible' });
+        await guardarClaveIa(organizationId, null, null);
+        await audit(organizationId, req.user.id, 'asistente.ia_clave', { meta: { quitada: true }, ip: req.ip });
+        return estadoClaveIa(organizationId);
     });
     // ------------------------------------------------------ reparto de leads
     /** A quién van los leads nuevos: un usuario fijo o el reparto automático entre asesores. */
@@ -1216,7 +1257,7 @@ export default async function adminRoutes(app) {
             leerAjustes(organizationId),
             prisma.waNumber.findMany({
                 where: { organizationId, active: true },
-                select: { id: true, displayNumber: true, owner: { select: { name: true } } },
+                select: { id: true, displayNumber: true, wabaId: true, owner: { select: { name: true } } },
                 orderBy: { createdAt: 'asc' },
             }),
             prisma.metaPage.findMany({

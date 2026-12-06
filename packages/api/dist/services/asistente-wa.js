@@ -22,6 +22,7 @@ import { env } from '../env.js';
 import { leerAjustes } from '../lib/ajustes.js';
 import { enqueue } from '../lib/jobs.js';
 import { registrarUsoIa } from '../lib/uso-ia.js';
+import { credencialIa } from '../lib/ia-clave.js';
 import { logError, logLine } from '../lib/log.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -200,15 +201,15 @@ const bloqueVariable = (d) => `Fecha y hora en Lima: ${ahoraEnLima()}\n` +
     (d.proyecto ? ` Proyecto de interés registrado: ${d.proyecto}.` : '') +
     `\n\n<conversacion>\n${d.historial}\n</conversacion>\n\n` +
     'Decide la respuesta al último mensaje del cliente.';
-function pedirDecision(datos) {
-    return env.asistenteWa.proveedor === 'openai' ? pedirOpenAI(datos) : pedirClaude(datos);
+function pedirDecision(datos, cred) {
+    return cred.proveedor === 'openai' ? pedirOpenAI(datos, cred) : pedirClaude(datos, cred);
 }
 /**
  * OpenAI (Chat Completions con salida JSON estricta). La caché de OpenAI es automática por
  * prefijo (desde ~1.024 tokens): sistema + catálogo van en el mensaje de sistema, fijos.
  */
-async function pedirOpenAI(datos) {
-    const openai = new OpenAI({ apiKey: env.voz.openaiKey });
+async function pedirOpenAI(datos, cred) {
+    const openai = new OpenAI({ apiKey: cred.clave ?? env.voz.openaiKey });
     const res = await openai.chat.completions.create({
         model: env.asistenteWa.modeloOpenai,
         max_completion_tokens: 2000,
@@ -227,15 +228,15 @@ async function pedirOpenAI(datos) {
         await registrarUsoIa(datos.organizationId, 'asistente_wa', {
             model: res.model,
             usage: { input_tokens: u.prompt_tokens - cache, output_tokens: u.completion_tokens, cache_read_input_tokens: cache, cache_creation_input_tokens: 0 },
-        });
+        }, cred.propia);
     }
     const msg = res.choices[0]?.message;
     if (!msg || msg.refusal || !msg.content)
         return null;
     return JSON.parse(msg.content);
 }
-async function pedirClaude(datos) {
-    const anthropic = new Anthropic();
+async function pedirClaude(datos, cred) {
+    const anthropic = cred.clave ? new Anthropic({ apiKey: cred.clave }) : new Anthropic();
     const res = await anthropic.beta.messages.create({
         model: env.asistenteWa.modelo,
         max_tokens: 4000,
@@ -270,7 +271,7 @@ async function pedirClaude(datos) {
             },
         ],
     });
-    await registrarUsoIa(datos.organizationId, 'asistente_wa', res);
+    await registrarUsoIa(datos.organizationId, 'asistente_wa', res, cred.propia);
     if (res.stop_reason === 'refusal')
         return null;
     const texto = res.content.find((b) => b.type === 'text');
@@ -283,8 +284,6 @@ async function pedirClaude(datos) {
  * desprendida. Sale sin hacer nada si el asistente no corresponde.
  */
 export async function responderConAsistente(conversationId, messageId) {
-    if (!env.asistenteWa.proveedor)
-        return;
     // Si el cliente sigue escribiendo, contesta el job de su último mensaje, no este.
     await new Promise((r) => setTimeout(r, ESPERA_MS));
     const conv = await prisma.waConversation.findUnique({
@@ -306,6 +305,9 @@ export async function responderConAsistente(conversationId, messageId) {
     const ajustes = await leerAjustes(conv.organizationId);
     if (!ajustes.asistenteWa.activo)
         return;
+    const cred = await credencialIa(conv.organizationId);
+    if (!cred)
+        return; // ni la empresa ni el servidor tienen clave de IA
     const ultimo = conv.messages[0];
     if (!ultimo || ultimo.id !== messageId || ultimo.direction !== 'entrante')
         return;
@@ -338,18 +340,28 @@ export async function responderConAsistente(conversationId, messageId) {
      */
     for (let intento = 1;; intento++) {
         try {
-            decision = await pedirDecision(datos);
+            decision = await pedirDecision(datos, cred);
             break;
         }
         catch (err) {
-            const transitorio = err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError || err instanceof Anthropic.APIConnectionError ||
-                err instanceof OpenAI.RateLimitError || err instanceof OpenAI.InternalServerError || err instanceof OpenAI.APIConnectionError;
+            const status = err.status;
+            const texto = String(err.message ?? '');
+            // Sin saldo también llega como 429, pero reintentar no lo arregla.
+            const sinSaldo = status === 429 && /credit|quota|billing|balance/i.test(texto);
+            const transitorio = !sinSaldo &&
+                (err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError || err instanceof Anthropic.APIConnectionError ||
+                    err instanceof OpenAI.RateLimitError || err instanceof OpenAI.InternalServerError || err instanceof OpenAI.APIConnectionError);
             if (transitorio && intento < 2) {
                 await new Promise((r) => setTimeout(r, 5_000));
                 continue;
             }
             logError('asistente-wa: no se pudo decidir', conversationId, err);
-            await traspasar(conv, 'El asistente tuvo un error y no pudo contestar.');
+            const quien = cred.propia ? 'de la empresa' : 'de Lucuma';
+            await traspasar(conv, sinSaldo
+                ? `El asistente no pudo contestar: la cuenta de IA ${quien} no tiene saldo.`
+                : status === 401 || status === 403
+                    ? `El asistente no pudo contestar: la clave de IA ${quien} no es válida.`
+                    : 'El asistente tuvo un error y no pudo contestar.');
             return;
         }
     }

@@ -49,7 +49,7 @@ export function costoUsd(modelo, u) {
         m);
 }
 /** Nunca lanza: medir no puede romper la respuesta al cliente. */
-export async function registrarUsoIa(organizationId, funcion, res) {
+export async function registrarUsoIa(organizationId, funcion, res, clavePropia = false) {
     if (!res.usage)
         return;
     const modelo = res.model ?? 'desconocido';
@@ -64,6 +64,7 @@ export async function registrarUsoIa(organizationId, funcion, res) {
                 cacheRead: res.usage.cache_read_input_tokens ?? 0,
                 cacheWrite: res.usage.cache_creation_input_tokens ?? 0,
                 costoUsd: costoUsd(modelo, res.usage).toFixed(6),
+                clavePropia,
             },
         });
     }
