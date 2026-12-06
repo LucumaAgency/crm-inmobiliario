@@ -3,7 +3,8 @@ import { cambiarPasswordInput, esCuentaLucuma, loginInput, magicLinkInput, notas
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import { leerAjustes } from '../lib/ajustes.js';
-import { baseUrlDePeticion } from '../lib/tenant.js';
+import { env } from '../env.js';
+import { baseUrlDePeticion, enRaiz } from '../lib/tenant.js';
 import { audit, clearSession, issueSession, loadUser, olvidarPermisos, requireAuth, } from '../lib/auth.js';
 import { hashDeRelleno, hashPassword, verifyPassword } from '../lib/password.js';
 import { magicLinkEmail, sendMail } from '../lib/mail.js';
@@ -48,9 +49,13 @@ async function abrirSesion(req, reply, user, metodo) {
     await audit(sesion.organizationId, sesion.id, 'user.login', { ip: req.ip, meta: { metodo } });
     return sesion;
 }
+/** El dominio raíz no es de ninguna empresa: ahí no se entra (lib/tenant.ts → enRaiz). */
+const sinEmpresa = () => `Aquí no se inicia sesión. Entra desde el enlace de tu empresa: tuempresa.${env.baseDomain}`;
 export default async function authRoutes(app) {
     /** Pide un magic link. Responde igual exista o no el correo, para no filtrar usuarios. */
     app.post('/magic-link', async (req, reply) => {
+        if (enRaiz(req))
+            return reply.code(403).send({ error: sinEmpresa(), sinEmpresa: true });
         const parsed = magicLinkInput.safeParse(req.body);
         if (!parsed.success)
             return reply.code(400).send({ error: 'Correo inválido' });
@@ -92,9 +97,13 @@ export default async function authRoutes(app) {
      */
     app.get('/tenant', async (req) => ({
         tenant: req.tenant ? { name: req.tenant.name, slug: req.tenant.slug } : null,
+        /** Dominio raíz (`crm.`): el login muestra «entra desde tu empresa» en vez del formulario. */
+        raiz: enRaiz(req) ? { dominio: env.baseDomain } : null,
     }));
     /** Canjea el token del enlace por una sesión. */
     app.post('/callback', async (req, reply) => {
+        if (enRaiz(req))
+            return reply.code(403).send({ error: sinEmpresa(), sinEmpresa: true });
         const token = req.body?.token;
         if (!token)
             return reply.code(400).send({ error: 'Falta el token' });
@@ -117,6 +126,8 @@ export default async function authRoutes(app) {
      * le diría a quien prueba qué correos tienen cuenta.
      */
     app.post('/login', async (req, reply) => {
+        if (enRaiz(req))
+            return reply.code(403).send({ error: sinEmpresa(), sinEmpresa: true });
         const parsed = loginInput.safeParse(req.body);
         if (!parsed.success)
             return reply.code(400).send({ error: 'Correo o contraseña inválidos' });

@@ -70,12 +70,26 @@ export function olvidarTenant(slug) {
         cache.clear();
 }
 /**
+ * ¿Es el dominio raíz de la instalación (`crm.`) u otro host que no es de ninguna empresa?
+ *
+ * Desde 2026-12-05 ahí no se inicia sesión: antes entraba a la primera empresa donde
+ * coincidía la contraseña y la cuenta de Lucuma terminaba viendo el CRM de Bastión desde
+ * `crm.`. Esa raíz queda solo para webhooks de Meta, cron, /media y la página puente del alta
+ * de WhatsApp (que usa un pase, no la sesión). Sin `CRM_BASE_DOMAIN` (un solo cliente o
+ * desarrollo local) no aplica.
+ */
+export function enRaiz(req) {
+    return Boolean(env.baseDomain) && !req.tenant;
+}
+/**
  * ¿La sesión pertenece al cliente de este subdominio?
  *
  * Es lo que impide que la cookie emitida en `bastion.` sirva en `proba.` si alguien la
  * copia a mano. Sin dominio base configurado (un solo cliente) siempre es válida.
  */
 export function sesionCoincide(req, organizationId) {
+    if (enRaiz(req))
+        return false;
     if (!req.tenant)
         return true;
     return req.tenant.id === organizationId;
