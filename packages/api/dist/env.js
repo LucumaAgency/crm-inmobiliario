@@ -111,8 +111,26 @@ export const env = {
         modeloResumen: process.env.CLAUDE_MODEL?.trim() || 'claude-opus-5',
     },
     /** Asistente automático de WhatsApp. Usa la misma ANTHROPIC_API_KEY que las notas de voz. */
+    /**
+     * Asistente de WhatsApp (services/asistente-wa.ts). Proveedor: `WA_BOT_PROVEEDOR`
+     * (openai | anthropic); si no se fija, Anthropic cuando está su clave y si no OpenAI.
+     * Vacío = el asistente no contesta.
+     */
     asistenteWa: {
+        proveedor: (() => {
+            const fijo = process.env.WA_BOT_PROVEEDOR?.trim().toLowerCase();
+            if (fijo === 'openai' && process.env.OPENAI_API_KEY?.trim())
+                return 'openai';
+            if (fijo === 'anthropic' && process.env.ANTHROPIC_API_KEY?.trim())
+                return 'anthropic';
+            if (process.env.ANTHROPIC_API_KEY?.trim())
+                return 'anthropic';
+            if (process.env.OPENAI_API_KEY?.trim())
+                return 'openai';
+            return '';
+        })(),
         modelo: process.env.WA_BOT_MODEL?.trim() || 'claude-opus-5-5',
+        modeloOpenai: process.env.WA_BOT_MODEL_OPENAI?.trim() || 'gpt-4.1-mini',
     },
     /**
      * Respaldos diarios (services/respaldos.ts). Sin las tres de Google, el respaldo se

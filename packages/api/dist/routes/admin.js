@@ -199,7 +199,7 @@ export default async function adminRoutes(app) {
      */
     app.get('/ajustes', { preHandler: embudo }, async (req) => ({
         ...(await leerAjustes(req.user.organizationId)),
-        servidor: { openai: !!env.voz.openaiKey, claude: env.voz.claudeActivo },
+        servidor: { openai: !!env.voz.openaiKey, claude: env.voz.claudeActivo, asistente: env.asistenteWa.proveedor },
     }));
     /** Lo que cualquier usuario necesita de los ajustes para operar (el asesor mueve leads a perdido). */
     app.get('/ajustes/operacion', async (req) => {

@@ -1,5 +1,5 @@
 /**
- * Asistente automático de WhatsApp: Claude contesta al cliente y pasa la conversación al
+ * Asistente automático de WhatsApp: la IA (Claude u OpenAI, ver env.asistenteWa) contesta al cliente y pasa la conversación al
  * asesor cuando hace falta una persona.
  *
  * Reglas de negocio, no detalles:
@@ -15,6 +15,7 @@
  *    asistente atiende rápido, pero el lead sigue necesitando a una persona.
  */
 import Anthropic from '@anthropic-ai/sdk';
+import OpenAI from 'openai';
 import { asistenteWaDisponible } from '@lucuma-crm/shared';
 import { prisma } from '../db.js';
 import { env } from '../env.js';
@@ -190,7 +191,50 @@ async function traspasar(conv, motivo) {
     await enqueue('email.send', { kind: 'wa_traspaso', conversationId: conv.id });
     logLine(`asistente-wa: traspaso en ${conv.id}: ${motivo}`);
 }
-async function pedirDecision(datos) {
+/** Lo fijo por empresa (va primero, para que los dos proveedores lo lean de caché). */
+const bloqueFijo = (d) => `<catalogo>\n${d.catalogo}\n</catalogo>\n\n` +
+    `<instrucciones>\n${d.instrucciones.trim() || 'Sin instrucciones adicionales.'}\n</instrucciones>`;
+/** Lo que cambia en cada mensaje. */
+const bloqueVariable = (d) => `Fecha y hora en Lima: ${ahoraEnLima()}\n` +
+    `Cliente: ${d.cliente}.` +
+    (d.proyecto ? ` Proyecto de interés registrado: ${d.proyecto}.` : '') +
+    `\n\n<conversacion>\n${d.historial}\n</conversacion>\n\n` +
+    'Decide la respuesta al último mensaje del cliente.';
+function pedirDecision(datos) {
+    return env.asistenteWa.proveedor === 'openai' ? pedirOpenAI(datos) : pedirClaude(datos);
+}
+/**
+ * OpenAI (Chat Completions con salida JSON estricta). La caché de OpenAI es automática por
+ * prefijo (desde ~1.024 tokens): sistema + catálogo van en el mensaje de sistema, fijos.
+ */
+async function pedirOpenAI(datos) {
+    const openai = new OpenAI({ apiKey: env.voz.openaiKey });
+    const res = await openai.chat.completions.create({
+        model: env.asistenteWa.modeloOpenai,
+        max_completion_tokens: 2000,
+        response_format: {
+            type: 'json_schema',
+            json_schema: { name: 'decision', strict: true, schema: ESQUEMA },
+        },
+        messages: [
+            { role: 'system', content: `${sistema(datos.org)}\n\n${bloqueFijo(datos)}` },
+            { role: 'user', content: bloqueVariable(datos) },
+        ],
+    });
+    const u = res.usage;
+    if (u) {
+        const cache = u.prompt_tokens_details?.cached_tokens ?? 0;
+        await registrarUsoIa(datos.organizationId, 'asistente_wa', {
+            model: res.model,
+            usage: { input_tokens: u.prompt_tokens - cache, output_tokens: u.completion_tokens, cache_read_input_tokens: cache, cache_creation_input_tokens: 0 },
+        });
+    }
+    const msg = res.choices[0]?.message;
+    if (!msg || msg.refusal || !msg.content)
+        return null;
+    return JSON.parse(msg.content);
+}
+async function pedirClaude(datos) {
     const anthropic = new Anthropic();
     const res = await anthropic.beta.messages.create({
         model: env.asistenteWa.modelo,
@@ -215,17 +259,12 @@ async function pedirDecision(datos) {
                 content: [
                     {
                         type: 'text',
-                        text: `<catalogo>\n${datos.catalogo}\n</catalogo>\n\n` +
-                            `<instrucciones>\n${datos.instrucciones.trim() || 'Sin instrucciones adicionales.'}\n</instrucciones>`,
+                        text: bloqueFijo(datos),
                         cache_control: { type: 'ephemeral' },
                     },
                     {
                         type: 'text',
-                        text: `Fecha y hora en Lima: ${ahoraEnLima()}\n` +
-                            `Cliente: ${datos.cliente}.` +
-                            (datos.proyecto ? ` Proyecto de interés registrado: ${datos.proyecto}.` : '') +
-                            `\n\n<conversacion>\n${datos.historial}\n</conversacion>\n\n` +
-                            'Decide la respuesta al último mensaje del cliente.',
+                        text: bloqueVariable(datos),
                     },
                 ],
             },
@@ -244,7 +283,7 @@ async function pedirDecision(datos) {
  * desprendida. Sale sin hacer nada si el asistente no corresponde.
  */
 export async function responderConAsistente(conversationId, messageId) {
-    if (!env.voz.claudeActivo)
+    if (!env.asistenteWa.proveedor)
         return;
     // Si el cliente sigue escribiendo, contesta el job de su último mensaje, no este.
     await new Promise((r) => setTimeout(r, ESPERA_MS));
@@ -303,7 +342,8 @@ export async function responderConAsistente(conversationId, messageId) {
             break;
         }
         catch (err) {
-            const transitorio = err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError || err instanceof Anthropic.APIConnectionError;
+            const transitorio = err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError || err instanceof Anthropic.APIConnectionError ||
+                err instanceof OpenAI.RateLimitError || err instanceof OpenAI.InternalServerError || err instanceof OpenAI.APIConnectionError;
             if (transitorio && intento < 2) {
                 await new Promise((r) => setTimeout(r, 5_000));
                 continue;
