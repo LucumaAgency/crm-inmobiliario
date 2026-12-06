@@ -14,7 +14,7 @@ interface Componente { type: string; format?: string; text?: string }
 interface Plantilla { name: string; status: string; language: string; category: string; components?: Componente[] }
 interface Datos {
   reglas: ReglaWaAuto[];
-  numeros: { id: string; displayNumber: string; owner: { name: string } | null }[];
+  numeros: { id: string; displayNumber: string; wabaId: string; owner: { name: string } | null }[];
   paginas: { pageId: string; pageName: string }[];
   formularios: { pageId: string; formId: string; leads: number; ultimo: string | null }[];
 }
@@ -85,6 +85,9 @@ function Regla({
   const conNombres = /\{\{[a-z_]+\}\}/i.test(cuerpo);
   const pideImagen = cabecera?.format === 'IMAGE';
   const otraCabecera = cabecera && cabecera.format !== 'IMAGE' && cabecera.format !== 'TEXT';
+  // Plantillas de mensaje en el Administrador de WhatsApp, de la cuenta del número elegido.
+  const wabaId = (datos.numeros.find((n) => n.id === regla.waNumberId) ?? datos.numeros[0])?.wabaId;
+  const urlPlantillas = wabaId ? `https://business.facebook.com/wa/manage/message-templates/?waba_id=${wabaId}` : null;
   const formularios = datos.formularios.filter((f) => !regla.pageId || f.pageId === regla.pageId);
 
   // Al cambiar de plantilla, una casilla por variable (las que ya había se conservan).
@@ -163,7 +166,14 @@ function Regla({
           </select>
         </div>
         <div>
-          <label>Plantilla (solo aprobadas)</label>
+          <label style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <span>Plantilla (solo aprobadas)</span>
+            {urlPlantillas && (
+              <a href={urlPlantillas} target="_blank" rel="noreferrer" style={{ fontWeight: 400 }}>
+                Crear o ver plantillas en Meta ↗
+              </a>
+            )}
+          </label>
           <select
             value={regla.plantilla ? `${regla.plantilla}|${regla.idioma}` : ''}
             onChange={(e) => {
@@ -339,7 +349,15 @@ export default function WhatsAppAuto() {
       )}
       {tpl.data && !tpl.data.ok && <p className="error">No se pudieron traer las plantillas: {tpl.data.error}</p>}
       {tpl.data?.ok && aprobadas.length === 0 && (
-        <p className="meta">No hay plantillas aprobadas. Créala en Meta (ver «Plantillas de mensaje» abajo) y vuelve aquí.</p>
+        <p className="meta">
+          No hay plantillas aprobadas.{' '}
+          {datos?.numeros[0] && (
+            <a href={`https://business.facebook.com/wa/manage/message-templates/?waba_id=${datos.numeros[0].wabaId}`} target="_blank" rel="noreferrer">
+              Créala en las plantillas de mensaje de Meta ↗
+            </a>
+          )}{' '}
+          y vuelve aquí cuando la aprueben (suele tardar de minutos a unas horas).
+        </p>
       )}
 
       {datos && reglas?.map((r, i) => (

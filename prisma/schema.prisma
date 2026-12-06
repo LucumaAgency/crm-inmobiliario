@@ -47,6 +47,11 @@ model Organization {
   cobros           Cobro[]
   settings         Json?
 
+  // Clave de IA propia del cliente para el asistente de WhatsApp (cifrada con lib/secretos).
+  // Null = usa la de Lucuma del servidor. Fuera de `settings` a propósito: settings viaja
+  // entero al navegador en GET /ajustes.
+  iaProveedor    String?      @db.VarChar(20)
+  iaClaveEnc     String?      @db.Text
   usosIa         UsoIa[]
   @@map("organizations")
 }
@@ -1038,6 +1043,8 @@ model UsoIa {
   cacheRead      Int          @default(0)
   cacheWrite     Int          @default(0)
   costoUsd       Decimal      @db.Decimal(12, 6)
+  // true = se pagó con la clave propia del cliente, no con la de Lucuma.
+  clavePropia    Boolean      @default(false)
   createdAt      DateTime     @default(now())
 
   @@index([organizationId, createdAt])

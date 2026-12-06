@@ -63,7 +63,12 @@ export function costoUsd(modelo: string, u: Uso): number {
 }
 
 /** Nunca lanza: medir no puede romper la respuesta al cliente. */
-export async function registrarUsoIa(organizationId: string, funcion: FuncionIa, res: { model?: string; usage?: Uso | null }) {
+export async function registrarUsoIa(
+  organizationId: string,
+  funcion: FuncionIa,
+  res: { model?: string; usage?: Uso | null },
+  clavePropia = false
+) {
   if (!res.usage) return;
   const modelo = res.model ?? 'desconocido';
   try {
@@ -77,6 +82,7 @@ export async function registrarUsoIa(organizationId: string, funcion: FuncionIa,
         cacheRead: res.usage.cache_read_input_tokens ?? 0,
         cacheWrite: res.usage.cache_creation_input_tokens ?? 0,
         costoUsd: costoUsd(modelo, res.usage).toFixed(6),
+        clavePropia,
       },
     });
   } catch (err) {

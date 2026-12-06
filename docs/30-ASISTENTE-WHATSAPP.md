@@ -30,6 +30,9 @@ Cada llamada a Claude (asistente y notas de voz) deja una fila en `usos_ia` con 
 ## Proveedor de IA: OpenAI o Claude (2026-12-05)
 `env.asistenteWa.proveedor`: `WA_BOT_PROVEEDOR=openai|anthropic`; sin fijarlo, Anthropic si está `ANTHROPIC_API_KEY` y si no OpenAI con `OPENAI_API_KEY` (la misma de las notas de voz). OpenAI: Chat Completions con `response_format` json_schema estricto, modelo `WA_BOT_MODEL_OPENAI` (por defecto `gpt-4.1-mini`); caché automática por prefijo (sistema + catálogo en el mensaje de sistema). Sin ninguna clave, el asistente no contesta y Ajustes lo avisa. El consumo de los dos va a `usos_ia`. El resumen de notas de voz sigue siendo solo con Claude.
 
+## Clave de IA propia de la empresa (2026-12-06)
+Ajustes → WhatsApp → Asistente → «Clave de IA» (permiso `embudo.configurar`): la empresa pega su clave de OpenAI o Anthropic; se prueba listando modelos (no cuesta), se guarda cifrada en `organizations.iaProveedor` / `iaClaveEnc` (fuera de `settings`, que viaja al navegador) y solo se muestran los últimos 4. Manda sobre la del servidor; sin ninguna, el asistente no contesta. Su consumo va a `usos_ia` con `clavePropia = true`. Rutas GET/PUT/DELETE `/asistente/ia`. Migración `20261206120000_ia_clave_propia`. Sin saldo (429 de cuota) no se reintenta y la nota del lead dice «la cuenta de IA de la empresa/de Lucuma no tiene saldo»; 401 dice «la clave no es válida».
+
 ## Configuración
 - `ANTHROPIC_API_KEY` (la misma de notas de voz). Modelo: `WA_BOT_MODEL`, por defecto `claude-opus-5-5`, effort low, salida JSON con esquema, `fallbacks: "default"`.
 - Ajuste por org: `settings.asistenteWa = { activo, instrucciones }` (apagado por defecto).

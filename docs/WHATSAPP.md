@@ -429,3 +429,6 @@ lo contactarán por WhatsApp. Costo: marketing ~USD 0,07 por envío en Perú. L�
 
 **Desplegar:** pull → `npm install` → reiniciar (sin `prisma:deploy`: no hay migración).
 Probado en local con Meta simulado (14 comprobaciones) y la pantalla con plantillas simuladas.
+
+
+2026-12-06: en «Mensaje automático» hay un enlace a las plantillas de mensaje de Meta (`business.facebook.com/wa/manage/message-templates/?waba_id=…`) de la cuenta del número elegido, junto al selector y en el aviso de «no hay plantillas aprobadas».
