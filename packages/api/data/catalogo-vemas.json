@@ -1,0 +1,325 @@
+[
+ {
+  "id": "consultoria-proyecto",
+  "orden": 1,
+  "modalidad": "proyecto",
+  "nombre": "Consultoría de proyecto",
+  "lede": "Estrategia que impulsa la rentabilidad de tu proyecto. Cruzamos mercado, ciudad, clientes, estrategia comercial y normativa con datos que levantamos en campo.",
+  "nota": "Se cotiza según etapa y complejidad, después de la sesión de diagnóstico.",
+  "packs": [
+   {
+    "n": "Servicio 1",
+    "nombre": "Evaluación de oportunidades",
+    "precio": "A cotizar",
+    "destacado": false
+   },
+   {
+    "n": "Servicio 2",
+    "nombre": "Definición de producto",
+    "precio": "A cotizar",
+    "destacado": true
+   },
+   {
+    "n": "Servicio 3",
+    "nombre": "Revisión de proyecto",
+    "precio": "A cotizar",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "id": "estudio-por-modulos",
+  "orden": 2,
+  "modalidad": "proyecto",
+  "nombre": "Estudio inmobiliario por módulos",
+  "lede": "Cada módulo es una categoría de análisis con herramientas de mercado, ciudad y cliente, más nuestra experiencia.",
+  "nota": "Los módulos se combinan en una misma propuesta.",
+  "packs": [
+   {
+    "n": "Módulo 1",
+    "nombre": "M1 · Mercado",
+    "precio": "A cotizar",
+    "destacado": false,
+    "para_quien": "Analizamos el comportamiento de la competencia y del mercado con los ratios de siempre y con indicadores propios, para configurar el producto inmobiliario y su desarrollo.",
+    "bloques": [
+     {
+      "grupo": "Estudio de benchmarking: indicadores de mercado tradicional",
+      "items": [
+       "Ticket",
+       "Valor m²",
+       "Área interior",
+       "Área exterior",
+       "Tipología"
+      ]
+     },
+     {
+      "grupo": "Indicadores de mercado VeMás",
+      "items": [
+       "Formato",
+       "Altura",
+       "Calificación de proyecto",
+       "Calificación de marketing"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "Módulo 2",
+    "nombre": "M2 · Ciudad",
+    "precio": "A cotizar",
+    "destacado": false,
+    "para_quien": "Auditamos las dinámicas urbanas alrededor del terreno para aproximarnos al producto que conviene desarrollar.",
+    "bloques": [
+     {
+      "grupo": "Contexto urbano y marca ciudad",
+      "items": [
+       "Flujos",
+       "Accesibilidad",
+       "Bordes",
+       "Percepción de contaminación",
+       "Peligrosidad"
+      ]
+     },
+     {
+      "grupo": "Usos y calidad urbana",
+      "items": [
+       "Tráfico vehicular",
+       "Densidad",
+       "Ausencia de parques",
+       "Nivel de seguridad",
+       "Elementos contaminantes",
+       "Usos actuales de lotes"
+      ]
+     },
+     {
+      "grupo": "Consumo de espacio público",
+      "items": [
+       "Vocación de uso",
+       "Hábitos de uso",
+       "Infraestructura urbana"
+      ]
+     },
+     {
+      "grupo": "Flujos peatonales y perfiles",
+      "items": [
+       "Quién pasa por la vitrina del proyecto y cómo se compone su público a nivel de calle"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "Módulo 3",
+    "nombre": "M3 · Clientes",
+    "precio": "A cotizar",
+    "destacado": false,
+    "para_quien": "Definimos quién compra, cuánto puede pagar y de dónde viene, para que el proyecto apunte al público correcto.",
+    "bloques": [
+     {
+      "grupo": "Normativa contextual",
+      "items": [
+       "Normativa vigente",
+       "Planes de gobierno",
+       "Planes de desarrollo",
+       "Bonos del Estado"
+      ]
+     },
+     {
+      "grupo": "Análisis poblacional distrital",
+      "items": [
+       "Población",
+       "Nivel socioeconómico",
+       "Ingreso familiar",
+       "Ticket promedio"
+      ]
+     },
+     {
+      "grupo": "Demanda potencial distrital",
+      "items": [
+       "Perfil de cliente potencial",
+       "Ubicación del perfil",
+       "Determinación de la demanda"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "Módulo 4",
+    "nombre": "M4 · Comercial",
+    "precio": "A cotizar",
+    "destacado": false,
+    "para_quien": "Planteamos las estrategias comerciales más adecuadas a partir del benchmarking.",
+    "bloques": [
+     {
+      "grupo": "Estrategias comerciales",
+      "items": [
+       "Estudio de cliente incógnito",
+       "Canales del cliente"
+      ]
+     }
+    ]
+   },
+   {
+    "n": "Módulo 5",
+    "nombre": "M5 · Coyuntura y normativa",
+    "precio": "A cotizar",
+    "destacado": false,
+    "para_quien": "Estudiamos a nivel macro la coyuntura social y normativa que puede afectar el desarrollo del proyecto."
+   }
+  ]
+ },
+ {
+  "id": "sesiones",
+  "orden": 3,
+  "modalidad": "pago único",
+  "nombre": "Sesiones",
+  "lede": "Producto de entrada para entender el caso antes de cotizar.",
+  "nota": "La sesión de revisión de precios se vendía a USD 200, descontable si luego contratan un estudio. El costo de la sesión de diagnóstico está pendiente.",
+  "packs": [
+   {
+    "n": "Sesión 1",
+    "nombre": "Sesión de diagnóstico",
+    "precio": "A cotizar",
+    "destacado": true
+   },
+   {
+    "n": "Sesión 2",
+    "nombre": "Sesión de revisión de precios",
+    "precio": "A cotizar",
+    "destacado": false,
+    "para_quien": "Revisión estratégica de precios y esquema comercial, 60 a 90 min."
+   }
+  ]
+ },
+ {
+  "id": "pub-reportes-de-ciudad",
+  "orden": 4,
+  "modalidad": "pago único",
+  "nombre": "Publicaciones: Reportes de ciudad",
+  "lede": "Publicación digital (PDF) de la tienda de ve-mas.com.",
+  "packs": [
+   {
+    "n": "PDF 1",
+    "nombre": "Ecosistema urbano e inmobiliario Lima Norte, Chancay y Huaral 2026",
+    "precio": "S/ 200",
+    "destacado": false
+   },
+   {
+    "n": "PDF 2",
+    "nombre": "Análisis Inmobiliario Situacional de Lima Norte, Callao y Chancay 2025",
+    "precio": "S/ 80",
+    "destacado": false
+   },
+   {
+    "n": "PDF 3",
+    "nombre": "Estudio inmobiliario de Paracas",
+    "precio": "S/ 400",
+    "destacado": false
+   },
+   {
+    "n": "PDF 4",
+    "nombre": "Reporte de Chancay 2023",
+    "precio": "S/ 80",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "id": "pub-coyuntura",
+  "orden": 5,
+  "modalidad": "pago único",
+  "nombre": "Publicaciones: Coyuntura",
+  "lede": "Publicación digital (PDF) de la tienda de ve-mas.com.",
+  "packs": [
+   {
+    "n": "PDF 1",
+    "nombre": "Coyuntura y Consideraciones LATAM a Perú 2026",
+    "precio": "S/ 350",
+    "destacado": false
+   },
+   {
+    "n": "PDF 2",
+    "nombre": "Coyuntura y consideraciones de LATAM a Perú",
+    "precio": "S/ 200",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "id": "pub-ponencias",
+  "orden": 6,
+  "modalidad": "pago único",
+  "nombre": "Publicaciones: Ponencias",
+  "lede": "Publicación digital (PDF) de la tienda de ve-mas.com.",
+  "packs": [
+   {
+    "n": "PDF 1",
+    "nombre": "Ponencia Trujillo 2023",
+    "precio": "S/ 80",
+    "destacado": false
+   },
+   {
+    "n": "PDF 2",
+    "nombre": "Ponencia Piura 2023",
+    "precio": "S/ 80",
+    "destacado": false
+   },
+   {
+    "n": "PDF 3",
+    "nombre": "Ponencia Arequipa 2023",
+    "precio": "S/ 80",
+    "destacado": false
+   },
+   {
+    "n": "PDF 4",
+    "nombre": "Ponencia Lambayeque 2023",
+    "precio": "S/ 80",
+    "destacado": false
+   }
+  ]
+ },
+ {
+  "id": "pub-ebooks",
+  "orden": 7,
+  "modalidad": "pago único",
+  "nombre": "Publicaciones: eBooks",
+  "lede": "Publicación digital (PDF) de la tienda de ve-mas.com.",
+  "packs": [
+   {
+    "n": "PDF 1",
+    "nombre": "Perspectivas del Mercado Inmobiliario Peruano 2020",
+    "precio": "S/ 80",
+    "destacado": false
+   },
+   {
+    "n": "PDF 2",
+    "nombre": "Recomendaciones para las inmobiliarias Post Covid-19",
+    "precio": "S/ 80",
+    "destacado": false
+   },
+   {
+    "n": "PDF 3",
+    "nombre": "Vivienda social en Latam 2021",
+    "precio": "S/ 80",
+    "destacado": false
+   },
+   {
+    "n": "PDF 4",
+    "nombre": "Insight y herramientas para el sector inmobiliario",
+    "precio": "S/ 80",
+    "destacado": false
+   },
+   {
+    "n": "PDF 5",
+    "nombre": "El nuevo mercado inmobiliario y marca ciudad",
+    "precio": "S/ 80",
+    "destacado": false
+   },
+   {
+    "n": "PDF 6",
+    "nombre": "Oportunidades Inmobiliarias en el Desarrollo Urbano",
+    "precio": "S/ 80",
+    "destacado": false
+   }
+  ]
+ }
+]
