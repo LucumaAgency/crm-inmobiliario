@@ -1,7 +1,7 @@
 /**
  * Crea una organización nueva con sus etapas por defecto y su primer administrador.
  *
- *   npm run org:prod -- <slug> "<Nombre>" <correo-admin> [contraseña] [--vertical agencia|clinica] [--moneda USD] [--etapas captacion]
+ *   npm run org:prod -- <slug> "<Nombre>" <correo-admin> [contraseña] [--vertical agencia|clinica] [--moneda USD] [--etapas captacion|asesoria]
  *   npm run org:prod -- lucuma "Lucuma Agency" dev@lucumaagency.com MiClave123
  *
  * El slug es el subdominio (`lucuma.<CRM_BASE_DOMAIN>`): minúsculas, números y guiones.
@@ -51,6 +51,19 @@ const ETAPAS_CAPTACION = [
   { slug: 'perdido', name: 'Perdido', position: 6, color: '#ef4444', isLost: true },
 ];
 
+/**
+ * Asesoría pagada al terminar (Depas con Andrés, docs/37): se gana cuando paga, no al agendar
+ * ni al dar la sesión.
+ */
+const ETAPAS_ASESORIA = [
+  { slug: 'nuevo', name: 'Nuevo', position: 1, color: '#94a3b8' },
+  { slug: 'contactado', name: 'Contactado', position: 2, color: '#3b82f6' },
+  { slug: 'asesoria-agendada', name: 'Asesoría agendada', position: 3, color: '#8b5cf6' },
+  { slug: 'asesoria-realizada', name: 'Asesoría realizada', position: 4, color: '#f59e0b' },
+  { slug: 'pagado', name: 'Pagado', position: 5, color: '#059669', isWon: true },
+  { slug: 'perdido', name: 'Perdido', position: 6, color: '#ef4444', isLost: true },
+];
+
 async function main() {
   const args = process.argv.slice(2);
   const iv = args.indexOf('--vertical');
@@ -60,7 +73,7 @@ async function main() {
   if (moneda !== 'PEN' && moneda !== 'USD') { console.error('--moneda debe ser PEN o USD'); process.exit(1); }
   const ie = args.indexOf('--etapas');
   const etapas = ie >= 0 ? args.splice(ie, 2)[1] : null;
-  if (etapas !== null && etapas !== 'captacion') { console.error('--etapas solo admite captacion'); process.exit(1); }
+  if (etapas !== null && etapas !== 'captacion' && etapas !== 'asesoria') { console.error('--etapas solo admite captacion o asesoria'); process.exit(1); }
   const [slug, nombre, correo, dada] = args;
   if (!esVertical(vertical ?? '')) { console.error('--vertical debe ser inmobiliaria, agencia o clinica'); process.exit(1); }
   if (!slug || !nombre || !correo) {
@@ -77,7 +90,7 @@ async function main() {
   }
 
   const password = dada || generarPassword();
-  const ETAPAS = etapas === 'captacion' ? ETAPAS_CAPTACION : vertical === 'clinica' ? ETAPAS_CLINICA : ETAPAS_COMERCIAL;
+  const ETAPAS = etapas === 'captacion' ? ETAPAS_CAPTACION : etapas === 'asesoria' ? ETAPAS_ASESORIA : vertical === 'clinica' ? ETAPAS_CLINICA : ETAPAS_COMERCIAL;
   const org = await prisma.organization.create({
     data: {
       name: nombre,

@@ -1,0 +1,26 @@
+[
+ {
+  "id": "asesoria-inmobiliaria",
+  "orden": 1,
+  "modalidad": "online",
+  "nombre": "Asesoría inmobiliaria online",
+  "lede": "Te ayudo a decidir con números claros, desde tu primera duda hasta la firma. Por Google Meet.",
+  "nota": "Pagas al finalizar la asesoría, no antes. Por Yape, Plin o transferencia.",
+  "packs": [
+   {
+    "n": "30 minutos",
+    "nombre": "Asesoría 30 min",
+    "precio": "S/ 120",
+    "destacado": false,
+    "para_quien": "Para dudas puntuales o si buscas tu depa para vivir."
+   },
+   {
+    "n": "60 minutos",
+    "nombre": "Asesoría 60 min",
+    "precio": "S/ 190",
+    "destacado": true,
+    "para_quien": "Para evaluar una inversión o si prefieres ir con calma. Ahorras S/ 50 frente a 2 sesiones de 30 min."
+   }
+  ]
+ }
+]
