@@ -322,14 +322,25 @@ export async function upsertContacto(organizationId, d) {
         throw err;
     }
 }
-/** El value del select puede ser el id de la unidad o su código ("601"). */
+/**
+ * El value del select puede ser el id de la unidad o su código ("601"). Los formularios de
+ * Bricks ya hechos mandan la etiqueta entera ("702 - 1 Ambiente"): si no encaja tal cual, se
+ * prueba con lo que va antes del primer " - ".
+ */
 async function resolverUnidad(valor, projectId) {
     if (!valor || !projectId)
         return null;
-    return prisma.unit.findFirst({
+    const select = { id: true, code: true, typologyId: true };
+    const exacta = await prisma.unit.findFirst({
         where: { projectId, OR: [{ id: valor }, { code: valor }] },
-        select: { id: true, code: true, typologyId: true },
+        select,
     });
+    if (exacta)
+        return exacta;
+    const codigo = valor.split(/\s+[-–]\s+/)[0]?.trim();
+    if (!codigo || codigo === valor.trim())
+        return null;
+    return prisma.unit.findFirst({ where: { projectId, code: codigo }, select });
 }
 /**
  * Enlace a la ficha del lead.
