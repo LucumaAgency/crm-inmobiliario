@@ -172,6 +172,9 @@ model Project {
   ruc            String?
   district       String?
   logoUrl        String?
+  /// Lo que el asistente de WhatsApp puede contar de este proyecto o servicio y no está en
+  /// los demás campos: áreas comunes, entrega, financiamiento, qué incluye.
+  infoAsistente  String?      @db.Text
   active         Boolean      @default(true)
   createdAt      DateTime     @default(now())
 

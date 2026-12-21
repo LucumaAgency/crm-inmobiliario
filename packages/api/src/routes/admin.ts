@@ -357,12 +357,13 @@ export default async function adminRoutes(app: FastifyInstance) {
     legalName: z.string().max(120).optional(),
     ruc: z.string().max(20).optional(),
     district: z.string().max(80).optional(),
+    infoAsistente: z.string().max(4000).optional(),
   });
 
   app.get<{ Params: { id: string } }>('/projects/:id', async (req, reply) => {
     const p = await prisma.project.findFirst({ where: { id: req.params.id, organizationId: req.user!.organizationId } });
     if (!p) return reply.code(404).send({ error: 'Proyecto no encontrado' });
-    return { ...p, logoUrl: urlPublica(p.logoUrl) };
+    return { ...p, logoUrl: urlPublica(p.logoUrl), asistenteDisponible: await asistenteDisponible(p.organizationId) };
   });
 
   /** Datos del proyecto que salen en la proforma: razón social, RUC, distrito, dirección. */

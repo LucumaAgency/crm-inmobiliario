@@ -144,18 +144,64 @@ function PrecioUnidad({ u, editable, onGuardado }: { u: Unidad; editable: boolea
   );
 }
 
+const MAX_INFO = 4000;
+
+/** Lo que el asistente de WhatsApp puede contar del proyecto o servicio (docs/30). */
+function InfoAsistente({ projectId, inicial }: { projectId: string; inicial: string }) {
+  const qc = useQueryClient();
+  const puede = usePuede();
+  const vertical = useVertical();
+  const editable = puede('inventario.editar');
+  const [texto, setTexto] = useState(inicial);
+  const guardar = useMutation({
+    mutationFn: () => api.patch(`/projects/${projectId}`, { infoAsistente: texto.trim() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['project', projectId] }),
+  });
+  return (
+    <div className="card">
+      <label htmlFor="info-asistente"><strong>Información para el asistente</strong></label>
+      <p className="meta" style={{ marginTop: 6 }}>
+        El asistente de WhatsApp ya lee los precios y la disponibilidad. Escribe aquí lo demás que
+        puede contarle al cliente; lo que no esté, lo pasa a un asesor. No pongas datos internos.
+      </p>
+      <textarea
+        id="info-asistente"
+        rows={10}
+        maxLength={MAX_INFO}
+        value={texto}
+        readOnly={!editable}
+        onChange={(e) => setTexto(e.target.value)}
+        placeholder={
+          vertical === 'agencia'
+            ? 'Qué incluye el servicio, plazos, forma de trabajo, preguntas frecuentes…'
+            : 'Áreas comunes, fecha de entrega, bancos y financiamiento, acabados, referencias de ubicación…'
+        }
+      />
+      <p className="meta">{texto.length} de {MAX_INFO} caracteres</p>
+      {guardar.isError && <p className="error">{(guardar.error as Error).message}</p>}
+      {editable && (
+        <div className="acciones">
+          <button type="button" className="btn" disabled={guardar.isPending || texto.trim() === inicial.trim()} onClick={() => guardar.mutate()}>
+            {guardar.isPending ? 'Guardando…' : 'Guardar'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ProyectoDetail() {
   const { id = '' } = useParams();
   const qc = useQueryClient();
   const vertical = useVertical();
   const L = useEtiquetas();
   const puede = usePuede();
-  type Pestana = 'tipologias' | 'unidades' | 'datos' | 'paquetes' | 'procedimientos';
+  type Pestana = 'tipologias' | 'unidades' | 'datos' | 'paquetes' | 'procedimientos' | 'asistente';
   // ?pestana= abre una pestaña directa (la usa la guía de primeros pasos).
   const [params] = useSearchParams();
   const pedida = params.get('pestana') as Pestana | null;
   const validas: Pestana[] =
-    vertical === 'clinica' ? ['procedimientos'] : vertical === 'agencia' ? ['paquetes', 'datos'] : ['tipologias', 'unidades', 'datos'];
+    vertical === 'clinica' ? ['procedimientos'] : vertical === 'agencia' ? ['paquetes', 'datos', 'asistente'] : ['tipologias', 'unidades', 'datos', 'asistente'];
   const [pestana, setPestana] = useState<Pestana>(pedida && validas.includes(pedida) ? pedida : validas[0]!);
   const [importando, setImportando] = useState(false);
 
@@ -166,7 +212,7 @@ export default function ProyectoDetail() {
   const proyecto = proyectos.data?.find((p) => p.id === id);
   const detalle = useQuery({
     queryKey: ['project', id],
-    queryFn: () => api.get<{ id: string; name: string; address: string | null; legalName: string | null; ruc: string | null; district: string | null; logoUrl: string | null }>(`/projects/${id}`),
+    queryFn: () => api.get<{ id: string; name: string; address: string | null; legalName: string | null; ruc: string | null; district: string | null; logoUrl: string | null; infoAsistente: string | null; asistenteDisponible: boolean }>(`/projects/${id}`),
   });
   const [editandoDatos, setEditandoDatos] = useState(false);
   const [dLegal, setDLegal] = useState('');
@@ -332,9 +378,18 @@ export default function ProyectoDetail() {
         <button type="button" className={pestana === 'datos' ? 'activa' : ''} onClick={() => setPestana('datos')}>
           Datos para {L.documentos.toLowerCase()}
         </button>
+        {detalle.data?.asistenteDisponible && (
+          <button type="button" className={pestana === 'asistente' ? 'activa' : ''} onClick={() => setPestana('asistente')}>
+            Asistente
+          </button>
+        )}
       </div>
 
       {pestana === 'paquetes' && <PaquetesServicio projectId={id} />}
+
+      {pestana === 'asistente' && detalle.data?.asistenteDisponible && (
+        <InfoAsistente key={id} projectId={id} inicial={detalle.data.infoAsistente ?? ''} />
+      )}
 
       {pestana === 'datos' && (
         <div className="card">

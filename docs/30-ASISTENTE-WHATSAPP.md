@@ -43,3 +43,10 @@ pull + `prisma:generate` + `prisma:deploy` (migración `20261205180000_asistente
 
 ## Probado
 En local con un Claude simulado (ANTHROPIC_BASE_URL): dos mensajes seguidos → una respuesta; pedido de visita → traspaso, pausa, actividad y correo encolado; pausado → no responde. No probado contra Claude real ni con Meta real. 2026-12-05: probado en local (Claude simulado) que manda texto + imagen de la tipología, ignora la webp y la tipología de otra org.
+
+## Catálogo más completo (2026-12-21, rama `asistente-catalogo`, sin desplegar)
+- **Información por proyecto o servicio**: pestaña «Asistente» en la ficha del proyecto (solo orgs con asistente). Campo `projects.infoAsistente`, máx. 4.000 caracteres, permiso `inventario.editar`. Migración `20261221120000_info_asistente`.
+- **Tipo de unidad**: el catálogo dice si es departamento, estacionamiento, depósito, lote u oficina (solo vertical inmobiliaria) y el prompt pide no mezclarlos.
+- **Tope de unidades**: de 80 a 300 una por una por proyecto, departamentos primero; el resto va resumido por tipo, tipología y moneda (cantidad, m² y precios), con el total real.
+- Probado en local: catálogo con 320 unidades, guardado y pestaña en el navegador. No probado con una IA real.
+- Pendiente: los datos `extra` de cada unidad o paquete se siguen cortando a 400 caracteres.
