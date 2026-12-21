@@ -98,7 +98,7 @@ export default async function diagnosticoRoutes(app) {
                 select: { id: true, name: true, email: true, role: true, active: true, lastLoginAt: true, passwordHash: true, customRole: { select: { name: true } } },
             }),
             prisma.stage.findMany({ where: { organizationId: o }, orderBy: { position: 'asc' }, select: { id: true, name: true, position: true, isLost: true, isWon: true } }),
-            prisma.project.findMany({ where: { organizationId: o }, select: { id: true, name: true, code: true, address: true, district: true, legalName: true, ruc: true, logoUrl: true, active: true } }),
+            prisma.project.findMany({ where: { organizationId: o }, select: { id: true, name: true, code: true, address: true, district: true, legalName: true, ruc: true, logoUrl: true, infoAsistente: true, active: true } }),
             prisma.typology.findMany({
                 where: { project: { organizationId: o } },
                 select: { id: true, projectId: true, name: true, bedrooms: true, bathrooms: true, areaM2: true, priceFrom: true, currency: true, imageUrl: true, planUrl: true, active: true, _count: { select: { units: true, intereses: true } } },

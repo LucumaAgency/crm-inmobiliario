@@ -35,8 +35,21 @@ const ESPERA_MS = 7_000;
 const MAX_RESPUESTAS_24H = 20;
 /** Mensajes del historial que se le pasan a Claude. */
 const HISTORIAL = 30;
-/** Unidades disponibles por proyecto que entran al contexto. */
-const MAX_UNIDADES = 80;
+/**
+ * Unidades disponibles por proyecto que van una por una. Las que pasen de aquí no se
+ * callan: entran resumidas por tipo (cuántas, precios y metrajes).
+ */
+const MAX_UNIDADES = 300;
+/** Las que se viven o se trabajan primero; estacionamientos y depósitos al final. */
+const ORDEN_TIPO = ['departamento', 'oficina', 'lote', 'otro', 'estacionamiento', 'deposito'];
+const NOMBRE_TIPO = {
+    departamento: 'departamento',
+    oficina: 'oficina',
+    lote: 'lote',
+    otro: 'otro',
+    estacionamiento: 'estacionamiento',
+    deposito: 'depósito',
+};
 /** Imágenes o planos que manda en una sola respuesta, como mucho. */
 const MAX_ADJUNTOS = 3;
 /** Archivos de tipología que WhatsApp acepta tal cual (la webp no la admite como imagen). */
@@ -90,6 +103,7 @@ Cómo escribir:
 
 Qué puedes hacer:
 - Responder sobre los proyectos o servicios, tipologías, precios y disponibilidad usando SOLO los datos de <catalogo> y <instrucciones>. Los precios son de lista; aclara que pueden variar y que el asesor confirma.
+- Fijarte en el tipo de cada unidad: un estacionamiento o un depósito no es un departamento. Si preguntan por departamentos, no cuentes ni ofrezcas los otros como si lo fueran, ni des su precio como «desde».
 - Mandar la imagen o el plano de una tipología cuando el cliente pide fotos, imágenes, renders o planos, o cuando le recomiendas una tipología concreta y ayuda verla: ponla en «adjuntos» con su ref y «imagen» o «plano». Solo las que en <catalogo> dicen «imagen disponible» o «plano disponible»; si no hay, dilo y ofrece que el asesor se la mande. Máximo ${MAX_ADJUNTOS} por respuesta, sin repetir lo que ya mandaste en la conversación. En el mensaje di brevemente qué le mandas.
 - Hacer una o dos preguntas para entender qué busca (zona, tamaño, presupuesto, para cuándo) y su nombre si no lo sabes.
 
@@ -126,21 +140,51 @@ function dinero(v, moneda) {
         return null;
     return `${moneda === 'USD' ? 'US$' : 'S/'} ${n.toLocaleString('es-PE', { maximumFractionDigits: 0 })}`;
 }
+const tipologiaDe = (u) => u.typologyRef?.name ?? u.typology;
+/** Las unidades que no entraron una por una, agrupadas por tipo, tipología y moneda. */
+function resumirUnidades(resto, conTipo) {
+    if (resto.length === 0)
+        return [];
+    const grupos = new Map();
+    for (const u of resto) {
+        const tip = tipologiaDe(u);
+        const clave = [conTipo ? NOMBRE_TIPO[u.kind] : null, tip ? `tipología ${tip}` : null, `en ${u.currency}`].filter(Boolean).join(', ');
+        grupos.set(clave, [...(grupos.get(clave) ?? []), u]);
+    }
+    const rango = (valores, formato) => {
+        const ns = valores.filter((v) => v != null).map(Number).filter(Number.isFinite);
+        if (ns.length === 0)
+            return null;
+        const [min, max] = [ns.reduce((a, b) => Math.min(a, b)), ns.reduce((a, b) => Math.max(a, b))];
+        return min === max ? formato(min) : `de ${formato(min)} a ${formato(max)}`;
+    };
+    return [
+        `Además hay ${resto.length} disponibles que no se detallan una por una (para un código concreto de estas, traspasa al asesor):`,
+        ...[...grupos].map(([clave, us]) => {
+            const partes = [rango(us.map((u) => u.areaM2), (n) => `${n} m²`), rango(us.map((u) => u.price), (n) => dinero(n, us[0].currency))].filter(Boolean);
+            return `- ${us.length} × ${clave}${partes.length ? `: ${partes.join(', ')}` : ''}`;
+        }),
+    ];
+}
 /** El catálogo en texto plano: proyectos activos, tipologías y unidades disponibles. */
-async function catalogo(organizationId) {
+export async function catalogo(organizationId, vertical) {
     const proyectos = await prisma.project.findMany({
         where: { organizationId, active: true },
         orderBy: { name: 'asc' },
         include: {
             typologies: { where: { active: true }, orderBy: { position: 'asc' } },
-            units: { where: { status: 'disponible' }, orderBy: { code: 'asc' }, take: MAX_UNIDADES },
+            units: { where: { status: 'disponible' }, orderBy: { code: 'asc' }, include: { typologyRef: { select: { name: true } } } },
         },
     });
     if (proyectos.length === 0)
         return 'Sin proyectos cargados.';
+    // En agencia y clínica las «unidades» son paquetes o procedimientos: el tipo no aplica.
+    const conTipo = vertical === 'inmobiliaria';
     return proyectos
         .map((p) => {
         const lineas = [`## ${p.name}${p.district ? ` (${p.district})` : ''}${p.address ? ` · ${p.address}` : ''}`];
+        if (p.infoAsistente?.trim())
+            lineas.push(`Información: ${p.infoAsistente.trim()}`);
         for (const t of p.typologies) {
             const partes = [
                 t.bedrooms != null ? `${t.bedrooms} dorm.` : null,
@@ -153,11 +197,14 @@ async function catalogo(organizationId) {
                 (archivos.length ? ` (${archivos.join(', ')})` : ''));
         }
         if (p.units.length > 0) {
-            lineas.push('Disponibles:');
-            for (const u of p.units) {
+            const unidades = [...p.units].sort((a, b) => (conTipo ? ORDEN_TIPO.indexOf(a.kind) - ORDEN_TIPO.indexOf(b.kind) : 0) ||
+                a.code.localeCompare(b.code, 'es', { numeric: true }));
+            lineas.push(`Disponibles (${unidades.length} en total):`);
+            for (const u of unidades.slice(0, MAX_UNIDADES)) {
                 const extra = u.extra && typeof u.extra === 'object' ? JSON.stringify(u.extra).slice(0, 400) : null;
                 const partes = [
-                    u.typology ? `tipo ${u.typology}` : null,
+                    conTipo ? NOMBRE_TIPO[u.kind] : null,
+                    tipologiaDe(u) ? `tipología ${tipologiaDe(u)}` : null,
                     u.floor != null ? `piso ${u.floor}` : null,
                     u.bedrooms != null ? `${u.bedrooms} dorm.` : null,
                     u.areaM2 != null ? `${Number(u.areaM2)} m²` : null,
@@ -165,6 +212,7 @@ async function catalogo(organizationId) {
                 ].filter(Boolean);
                 lineas.push(`- ${u.code}: ${partes.join(', ')}${extra ? ` · ${extra}` : ''}`);
             }
+            lineas.push(...resumirUnidades(unidades.slice(MAX_UNIDADES), conTipo));
         }
         else {
             lineas.push('Sin unidades disponibles registradas.');
@@ -326,7 +374,7 @@ export async function responderConAsistente(conversationId, messageId) {
     const datos = {
         organizationId: conv.organizationId,
         org: conv.organization,
-        catalogo: await catalogo(conv.organizationId),
+        catalogo: await catalogo(conv.organizationId, conv.organization.vertical),
         instrucciones: ajustes.asistenteWa.instrucciones,
         cliente: `${conv.contact.fname} ${conv.contact.lname ?? ''}`.trim(),
         proyecto: conv.lead?.project?.name ?? null,
