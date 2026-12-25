@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
+import { CuentaLucumaContext } from '../lib/permisos.js';
 import { useEtiquetas, useVertical } from '../lib/vertical.js';
 
 interface Proyecto {
@@ -28,6 +29,7 @@ export default function Proyectos() {
   const qc = useQueryClient();
   const L = useEtiquetas();
   const vertical = useVertical();
+  const cuentaLucuma = useContext(CuentaLucumaContext);
   const [creando, setCreando] = useState(false);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
@@ -65,6 +67,18 @@ export default function Proyectos() {
       </div>
 
       {proyectos.isLoading && <div className="vacio">Cargando…</div>}
+      {/* Solo la cuenta de Lucuma: el fallo típico es una migración sin aplicar tras desplegar. */}
+      {cuentaLucuma && proyectos.isError && (
+        <div className="card">
+          <p className="error">
+            No se pudo cargar la lista: {(proyectos.error as Error).message} Los datos no se han
+            borrado: no los crees de nuevo. Revisa si falta correr prisma:deploy en Plesk.
+          </p>
+          <button type="button" className="btn" disabled={proyectos.isFetching} onClick={() => proyectos.refetch()}>
+            {proyectos.isFetching ? 'Reintentando…' : 'Reintentar'}
+          </button>
+        </div>
+      )}
       {proyectos.data?.length === 0 && (
         <div className="vacio">
           {vertical === 'clinica'
